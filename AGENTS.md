@@ -153,6 +153,10 @@ For test naming and verification, see [Tests](#tests). When writing an architect
 - **Report every offending type.** Collect all violations and assert on the list (`Assert.Empty(violations)`). Temporarily add a violating type, check that the failure names it, then remove it.
 - **Guard against empty reflection results.** Add a rule alongside the first type it applies to. When a rule queries a new set of types, extend `ReflectionFindsTheTypesTheRulesAreCheckedAgainst` to assert that it discovers a known type.
 
+# Bugfixes
+
+All bugfixes follow red-green TDD: write a failing test that reproduces the bug, confirm it fails, then implement the fix and confirm it passes. The red test must fail on the wrong observable outcome — not on a missing method, a changed signature, or an unexpected internal call.
+
 # Tests
 
 Tests pin down behaviour so the implementation can change freely. A test that breaks under a correct refactor is a defect in the test: it sits at too low a level. Move it up to where the outcome is visible instead of rewriting it against the new internals. Tests should change only when behaviour changes, including the contract at a boundary (API payload, SignalR message, emitted event, endpoint response, published OpenAPI schema).
