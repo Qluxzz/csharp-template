@@ -146,11 +146,29 @@ public class Foo {
 }
 ```
 
-Which means the values for Bar and Baz can only be set once, when creating an instance of Foo, after that they are read only. With records (ignoring their own flavor of footguns), the equivalent is:
+Which means the values for Bar and Baz can only be set once, when creating an instance of Foo, after that they are read only. A positional record looks like the equivalent:
 
 ```csharp
 public record Foo(int Bar, int Baz);
 ```
+
+It is not. Positional parameters generate `init` accessors, so `foo with { Bar = 2 }` produces a changed copy, and because the copy keeps the same identity, persisting it is an update. Where a value must not change after construction, declare the properties `get`-only and assign them in the constructor:
+
+```csharp
+public sealed record Foo
+{
+    public int Bar { get; }
+    public int Baz { get; }
+
+    public Foo(int bar, int baz)
+    {
+        Bar = bar;
+        Baz = baz;
+    }
+}
+```
+
+`with` cannot assign a `get`-only member, so the compiler rejects the update. That is the difference between "no public setters" and "cannot change".
 
 ## Parse don't validate, primitive obsession
 

@@ -36,7 +36,7 @@ Packages are centrally versioned in `Directory.Packages.props`. Never put a `Ver
 
 - **Read before you write.** Look at the existing implementation and its tests before changing behaviour. The design guidance below tells you what good code looks like here; it is not permission to rewrite code the task didn't ask you to touch.
 - **Follow what's there.** Match the established patterns unless the task is specifically to change them.
-- **Make the smallest coherent change.** Unrelated cleanup buries the actual diff and makes review harder. If you spot something worth fixing elsewhere, mention it rather than folding it in.
+- **Make the smallest coherent change.** Unrelated cleanup buries the actual diff and makes review harder. If you spot something worth fixing elsewhere, mention it rather than folding it in. The opposite case is different: if your change orphans a helper, delete it in the same change, and check whether the thing still referencing it is itself needed before keeping either.
 - **Test changed behaviour.** Extend the existing test project (`Shared.Host.Test`) alongside a change rather than leaving it unverified, including the failure cases your change introduces.
 - **When sources disagree,** enforced configuration (`Directory.Build.props`, `BannedSymbols.txt`) wins for anything that fails the build.
 - **Report what you didn't run.** If a check couldn't be run, say so explicitly instead of implying the work is verified.
@@ -57,7 +57,7 @@ These are compiler errors here, not preferences. `TreatWarningsAsErrors` is on a
 - File-scoped namespaces; `using` outside the namespace.
 - Primary constructors where a class just wraps a single dependency (`public SharedHost(WebApplication webApplication)`).
 - Private fields and constants are `_camelCase`, including `static readonly` fields.
-- Records over classes for anything that is just data. No public setters; see `README.md` for why.
+- Records over classes for anything that is just data. No public setters, and no `init` accessors either: a positional record generates `init` properties, so `with { ... }` is an update path. A type that must not change after construction declares `get`-only properties and assigns them in a constructor. Treat that shape as deliberate: rewriting it as a positional record reopens `with` and is a behaviour change, not a cleanup. See `README.md` for why.
 - Swagger publishes the XML comments on public API, so a `<summary>` becomes user-facing docs. `CS1591` is suppressed, so a missing summary doesn't fail the build; write one where it tells an API consumer something the name doesn't.
 - Return expected failures as values (`TypedResults`/`Results<...>` in controllers), not exceptions.
 
@@ -71,7 +71,7 @@ Use these three goals to judge design choices. The build requirements above stil
 
 When weighing these goals, **start with the clearest design that meets the requirement.** Add structure when it prevents a plausible mistake or removes a decision that callers would otherwise have to keep getting right. Weigh that benefit against what people now have to construct, convert, or keep in sync. If the extra code only moves the same decision elsewhere, prefer the simpler design.
 
-Background reading, not rules: [Carmack on inlined code](https://cbarrete.com/carmack.html), [The wrong abstraction](https://sandimetz.com/blog/2016/1/20/the-wrong-abstraction), [How do I make this hard to misuse?](https://ozlabs.org/~rusty/index.cgi/tech/2008-03-30.html), [Making illegal states unrepresentable](https://fsharpforfunandprofit.com/posts/designing-with-types-making-illegal-states-unrepresentable/), [Primitive obsession](https://refactoring.guru/smells/primitive-obsession), [Parse, don't validate](https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/).
+Background reading, not rules: [Carmack on inlined code](https://cbarrete.com/carmack.html), [The wrong abstraction](https://sandimetz.com/blog/2016/1/20/the-wrong-abstraction), [How do I make this hard to misuse?](https://ozlabs.org/~rusty/index.cgi/tech/2008-03-30.html), [Making illegal states unrepresentable](https://fsharpforfunandprofit.com/posts/designing-with-types-making-illegal-states-unrepresentable/), [Making impossible states impossible](https://www.youtube.com/watch?v=IcgmSRJHu_8), [Primitive obsession](https://refactoring.guru/smells/primitive-obsession), [Parse, don't validate](https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/).
 
 ## Code that reads straight through
 
@@ -135,23 +135,30 @@ The recipe for a parsed type lives in the "Custom parsed types" section of `READ
 
 # Comments
 
-- **A comment earns its place only by explaining a why the code cannot show.** Never restate what the code says. Keep a comment only when something invisible forces a non-obvious choice: a library or protocol constraint, a domain rule, a deliberate trade-off, or an invariant the types can't carry. When you *do* need to say "this can't happen", say it and say why — a bare `throw` with no explanation is worse than none.
+- **A comment earns its place only by explaining a why the code cannot show.** Never restate what the code says. Keep a comment only when something invisible forces a non-obvious choice: a library or protocol constraint, a domain rule, a deliberate trade-off, or an invariant the types can't carry. When you *do* need to say "this can't happen", say it and say why — a bare `throw` with no explanation is worse than none. If the same comment would appear on several types, it isn't a comment: it is a rule, and it belongs in one of the sections above or in a test.
 - **Never narrate the change in the source.** Explanations of why the code changed belong in the commit message or PR. A reader six months out has no "before", so the contrast resolves to nothing.
 
 # Enforcing the rules
 
-Prefer the earliest check that expresses the rule clearly:
+Testing is good, impossible is better: a state that can't be represented needs no test to rule it out.
+
+The first two are peers, not a ranking. They cover different facts: the type system constrains values in code and fails at compile time at every call site; the schema constrains data at rest and covers every writer, including the ones that never run this code. Neither can express the other's rules, so the kind of fact decides which one applies — and a persisted fact usually wants both. For the rest, prefer the earliest check that expresses the rule clearly:
 
 1. **The type system.** When a rule fits a type or method signature, the compiler can catch misuse at every call. Examples: a strongly typed id, a record with no public setters, `Results<...>` instead of `IActionResult`, a parsed type instead of a validated `string`. See "Abstractions that carry the rules" above.
-2. **An analyzer or banned symbol.** When the rule is "never call X", `BannedSymbols.txt` or an existing analyzer turns it into a build error.
-3. **An architecture test.** When the rule spans types and the compiler can't express it — "every id lives in this namespace and has a private `Guid` constructor", "domain types have no public setters", "every endpoint declares its authorization" — add a reflection-based test to `Shared.Host.Test/ArchitectureTest.cs`. A convention that only lives in a README or in review comments will eventually be broken; a test that names the offending type won't let it.
-4. **A runtime guard.** Check the value where the relevant facts are known. A guard is often the clearest choice for a rule that depends on runtime state or applies in just one place. Explain the invariant in a comment when the reason for the check isn't apparent.
+2. **The database schema.** The type system for data that outlives the process. A constraint makes a state unstorable rather than merely rejected, and it holds for every row and every writer — a migration, a script, a second service — where a C# type only constrains the instances one call chain happens to hold. `NOT NULL`, `PRIMARY KEY`, `UNIQUE`, `CHECK`, composite foreign keys and partial unique indexes express rules no C# type can: "an equipment belongs to one system" is a `NOT NULL` foreign key, "an equipment never has two open assignments" is a unique index on the open rows, "an equipment and its system share a tenant" is a composite foreign key. Model the data so the constraint can exist, and decide it while modelling rather than after the code is written: adding a constraint later means cleaning up rows that already violate it. Where the schema still can't express the rule, column privileges (`REVOKE UPDATE (system_id)`) cover the writes your code never makes.
+3. **An analyzer or banned symbol.** When the rule is "never call X", `BannedSymbols.txt` or an existing analyzer turns it into a build error.
+4. **An architecture test.** When the rule spans types and the compiler can't express it — "every id lives in this namespace and has a private `Guid` constructor", "domain types have no public setters or `init` accessors", "every endpoint declares its authorization" — add a reflection-based test to `Shared.Host.Test/ArchitectureTest.cs`. A convention that only lives in a README or in review comments will eventually be broken; a test that names the offending type won't let it.
+5. **A runtime guard.** Check the value where the relevant facts are known. A guard is often the clearest choice for a rule that depends on runtime state or applies in just one place. Explain the invariant in a comment when the reason for the check isn't apparent, and put the reason in the exception message too. A guard is only as strong as the next person's ability to tell whether it is load-bearing: one that sits far from where the violation would be written is deleted by whoever it blocks, and a generic failure message is an invitation to delete it.
+
+**One mechanism rarely closes a rule.** These items cover different write paths, and a rule is only closed when every path to the data is covered. Moving an equipment out of its system can be done with a property setter, a `with` expression, an insert that reuses the id, a delete followed by an insert, or raw SQL — five paths, and no single item stops all five. Name the paths a mechanism covers, and treat "there is a guard somewhere" as an open question rather than a closed one.
 
 For test naming and verification, see [Tests](#tests). When writing an architecture test:
 
 - **Explain why the rule exists.** Point to the README section or the code that depends on it, so whoever trips it knows whether to fix the type or question the rule.
 - **Report every offending type.** Collect all violations and assert on the list (`Assert.Empty(violations)`). Temporarily add a violating type, check that the failure names it, then remove it.
 - **Guard against empty reflection results.** Add a rule alongside the first type it applies to. When a rule queries a new set of types, extend `ReflectionFindsTheTypesTheRulesAreCheckedAgainst` to assert that it discovers a known type.
+
+**Some truths can't be enforced, only recorded.** When no item above applies — an ordering a human process guarantees, an agreement with a party you don't control, a structure that is immutable for reasons outside the system — write it down in the repo with the reason. A rule that lives only in someone's head, a Jira ticket or a requirements system is invisible to the next person and to every agent, and will be broken by someone acting reasonably. Record what is true, why, what breaks if it is violated, and where it is checked — or that nothing checks it. A local rule can live in a comment where it is relied on; one that spans the system belongs in a short document under `docs/`. An entry that names no check marks work that should move up this list, not a resting place.
 
 # Bugfixes
 
