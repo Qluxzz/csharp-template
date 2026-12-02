@@ -39,15 +39,12 @@ public sealed partial record Auth0Id : IParsable<Auth0Id>
     {
         // .NET's `$` also matches before a trailing newline, which the ECMAScript regex that
         // OpenAPI clients use does not, so require the match to cover the whole input.
-        // PatternRegex has no match timeout, so RegexMatchTimeoutException cannot be thrown.
-#pragma warning disable Ex0100
         result =
             s is not null
             && PatternRegex().Match(s) is { Success: true } match
             && match.Length == s.Length
                 ? new Auth0Id(s)
                 : null;
-#pragma warning restore Ex0100
         return result is not null;
     }
 
@@ -65,9 +62,8 @@ public sealed class Auth0IdJsonConverter : JsonConverter<Auth0Id>
 {
     // Must be a JsonException: the model binder turns that into a 400, anything else is a 500.
     // https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/converters-how-to#when-to-throw-which-exception-type
-    // That's System.Text.Json's documented contract for converters even though the base
-    // method has no <exception> tag, so the analyzer's override check is suppressed.
-#pragma warning disable Ex0200
+    // That's System.Text.Json's documented contract for converters even though the base method
+    // has no <exception> tag.
     /// <exception cref="JsonException">The value is not an Auth0 id.</exception>
     public override Auth0Id Read(
         ref Utf8JsonReader reader,
@@ -90,7 +86,6 @@ public sealed class Auth0IdJsonConverter : JsonConverter<Auth0Id>
         Type typeToConvert,
         JsonSerializerOptions options
     ) => Read(ref reader, typeToConvert, options);
-#pragma warning restore Ex0200
 
     public override void WriteAsPropertyName(
         Utf8JsonWriter writer,

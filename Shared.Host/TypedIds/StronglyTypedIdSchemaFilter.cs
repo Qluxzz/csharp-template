@@ -22,10 +22,6 @@ public sealed class StronglyTypedIdSchemaFilter : ISchemaFilter
 
         var underlyingType = Nullable.GetUnderlyingType(type) ?? type;
 
-        // Reflecting over an already-loaded type that carries a single, non-inheritable attribute,
-        // and clearing the concrete (never read-only) schema collections, cannot throw at runtime
-        // here. We suppress the exception analyzer rather than handle exceptions that cannot occur.
-#pragma warning disable Ex0100
         var attr = underlyingType.GetCustomAttribute<StronglyTypedIdAttribute>();
         if (attr is null)
             return;
@@ -38,7 +34,6 @@ public sealed class StronglyTypedIdSchemaFilter : ISchemaFilter
         concreteSchema.AllOf?.Clear();
         concreteSchema.AnyOf?.Clear();
         concreteSchema.OneOf?.Clear();
-#pragma warning restore Ex0100
 
         var prefix = InferPrefix(underlyingType.Name);
 

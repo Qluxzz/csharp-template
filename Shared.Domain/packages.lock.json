@@ -25,12 +25,6 @@
         "requested": "[1.0.0-beta08, )",
         "resolved": "1.0.0-beta08",
         "contentHash": "OH6JM8O+zhukeyOhtkh6Ya1Fj/bSvvR4wTCPeP3/R93hlV+oaTAmPn05yvuPCF3RwCRuA6FYAsleNEpQmwB1pw=="
-      },
-      "Tetractic.CodeAnalysis.ExceptionAnalyzers": {
-        "type": "Direct",
-        "requested": "[1.5.0, )",
-        "resolved": "1.5.0",
-        "contentHash": "GVeN1E9jSopcKLZt6JkoQjcu6NWzYTZA3WXe2d2acCBACKVth3U0jw2RPt0SVeJ5XeF2LYjULHyXGg/QUtlvSg=="
       }
     }
   }

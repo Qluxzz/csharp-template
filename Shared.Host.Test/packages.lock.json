@@ -52,12 +52,6 @@
         "resolved": "1.19.0",
         "contentHash": "SZf443/kZxsgQh+n3gr0WmwHY2Tq6FTM9Ai4GVddXHELkabx5LjdwrbGReI9XsEkm9GwH91dM7nUz8qb57BZ/g=="
       },
-      "Tetractic.CodeAnalysis.ExceptionAnalyzers": {
-        "type": "Direct",
-        "requested": "[1.5.0, )",
-        "resolved": "1.5.0",
-        "contentHash": "GVeN1E9jSopcKLZt6JkoQjcu6NWzYTZA3WXe2d2acCBACKVth3U0jw2RPt0SVeJ5XeF2LYjULHyXGg/QUtlvSg=="
-      },
       "xunit.runner.visualstudio": {
         "type": "Direct",
         "requested": "[4.0.1, )",
