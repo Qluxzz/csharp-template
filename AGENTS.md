@@ -56,7 +56,7 @@ These are compiler errors here, not preferences. `TreatWarningsAsErrors` is on a
 - File-scoped namespaces; `using` outside the namespace.
 - Primary constructors where a class just wraps a single dependency (`public SharedHost(WebApplication webApplication)`).
 - Private fields and constants are `_camelCase`, including `static readonly` fields.
-- Records over classes for anything that is just data. No public setters, and no `init` accessors either: a positional record generates `init` properties, so `with { ... }` is an update path. A type that must not change after construction declares `get`-only properties and assigns them in a constructor. Treat that shape as deliberate: rewriting it as a positional record reopens `with` and is a behaviour change, not a cleanup. See `README.md` for why.
+- Records over classes for anything that is just data. No public setters, and no `init` accessors either: declare `get`-only properties and assign them in a constructor. A positional record generates `init` properties, so `with { ... }` could make a changed copy that skips the constructor and keeps the original's identity; don't turn a record into a positional one, even as a cleanup. To change a record, add a method that returns a new instance through the constructor, such as `order.Ship()`. `ProductionTypesHaveNoPublicSettersOrInitAccessors` checks `Shared.Domain` and `Shared.Host`. See `README.md` for why.
 - Swagger publishes the XML comments on public API, so a `<summary>` becomes user-facing docs. `CS1591` is suppressed, so a missing summary doesn't fail the build; write one where it tells an API consumer something the name doesn't.
 - Return expected failures as values, not exceptions: `TypedResults`/`Results<...>` in controllers, and a result type — a closed hierarchy, or `union` once the template targets `net11.0` — for a domain operation with several expected outcomes. Exceptions are for bugs and unrecoverable states.
 
@@ -94,20 +94,55 @@ A type can carry a rule beyond the place where it's checked. A parser checks a v
 
   ```csharp
   // "A contact needs an email, a postal address, or both" — but nothing stops both being null.
-  public record Contact(string Name, Email? Email, PostalAddress? Address);
+  public sealed record Contact
+  {
+      public string Name { get; }
+      public Email? Email { get; }
+      public PostalAddress? Address { get; }
+      ...
+  }
 
   // Each valid combination is a case; the invalid one has no constructor.
   public abstract record ContactInfo
   {
-      private ContactInfo() { } // closes the hierarchy: no cases can be added outside this type
-      public sealed record EmailOnly(Email Email) : ContactInfo;
-      public sealed record PostOnly(PostalAddress Address) : ContactInfo;
-      public sealed record EmailAndPost(Email Email, PostalAddress Address) : ContactInfo;
+      private ContactInfo() { } // only nested types can call this, so new cases are declared here
+
+      public sealed record EmailOnly : ContactInfo
+      {
+          public Email Email { get; }
+
+          public EmailOnly(Email email) => Email = email;
+      }
+
+      public sealed record PostOnly : ContactInfo
+      {
+          public PostalAddress Address { get; }
+
+          public PostOnly(PostalAddress address) => Address = address;
+      }
+
+      public sealed record EmailAndPost : ContactInfo
+      {
+          public Email Email { get; }
+          public PostalAddress Address { get; }
+
+          public EmailAndPost(Email email, PostalAddress address)
+          {
+              Email = email;
+              Address = address;
+          }
+      }
   }
-  public record Contact(string Name, ContactInfo ContactInfo);
+
+  public sealed record Contact
+  {
+      public string Name { get; }
+      public ContactInfo ContactInfo { get; }
+      ...
+  }
   ```
 
-  This template targets `net10.0` (C# 14), which can't check that a `switch` covers every case. A `switch` over `ContactInfo` therefore still needs a `_ => throw new UnreachableException(...)` arm, and adding a case doesn't cause compile errors at the call sites. The rule still lives in one definition instead of in every caller. C# 15 (.NET 11) adds `closed` hierarchies and `union` types, which make the compiler check that a `switch` covers every case. When the template moves to `net11.0`, mark hierarchies like `ContactInfo` as `closed`, use `union` to combine types you don't own, and drop the discard arms.
+  This template targets `net10.0` (C# 14), which can't check that a `switch` covers every case. A `switch` over `ContactInfo` therefore still needs a `_ => throw new UnreachableException(...)` arm, and adding a case doesn't cause compile errors at the call sites. C# 14 can't fully close a record hierarchy either: the compiler-generated `protected` copy constructor lets code outside the type declare a case with `: base(existing)`, and the compile error for a plain `: ContactInfo` names that constructor. Add new cases inside the type instead. The rule still lives in one definition instead of in every caller. C# 15 (.NET 11) adds `closed` hierarchies and `union` types, which make the compiler check that a `switch` covers every case; `closed` also limits cases to the declaring assembly. When the template moves to `net11.0`, mark hierarchies like `ContactInfo` as `closed`, use `union` to combine types you don't own, and drop the discard arms.
 - **Each fact has one owner; everything else is derived.** Storing the same knowledge twice is another way to make an impossible state representable: the copies can disagree. If a value can be computed from other values, compute it rather than storing it. A record holding both `Lines` and `Total`, or a `Status` alongside the fields that determine it, can contradict itself, while a computed `Total` can't. The same applies across artifacts: the C# type owns the API contract, so the OpenAPI document and client types are generated from it, never hand-written. When a fact truly must be written twice, add a test that compares the copies so drift fails the build. This is DRY in its original sense of one authoritative representation per piece of knowledge, not "never write similar-looking code twice". Similar code is covered by "Shared code must stay simple" above.
 - **A value says what it means at the call site.** `Export(report, true)` tells the reader nothing. First, ask whether the flag should exist at all. If it only picks one branch, it is often two functions joined together (see above). A named argument can clarify one call. If the choice needs to be clear even when callers omit the argument name, use a two-value enum: `Export(report, Compression.Enabled)`. This also leaves room for a third case. If the flag decides which other fields are set, use cases (above), not an enum. A `bool` is fine when the member's name already says what it means, such as `IsActive` or the result of `TryParse`. If an enum crosses the API boundary, read the enum parsing section in `README.md` first.
 - **No "remember to".** Put required inputs in the constructor and steps that must happen together in one method. Make the default or zero value valid or choose a representation that rules it out.
@@ -122,7 +157,9 @@ The recipe for a parsed type lives in the "Custom parsed types" section of `READ
 
 - **Parse external input once, at the edge.** Turn the whole input into domain types or reject it with an explicit error before acting on any of it. Pass the typed values inward so callers don't repeat format, length or range checks. A well-formed order can still fail if an item is out of stock.
 
-  Edges include HTTP requests, SignalR hub arguments, queue messages, external API responses, database rows, configuration, files and CLI arguments. For HTTP, use `IParsable<T>` model binding for route values or a `JsonConverter` for a parsed type in a `[FromBody]` payload. A type needs a `JsonConverter` only if it crosses JSON.
+  Edges include HTTP requests, SignalR hub arguments, queue messages, external API responses, database rows, configuration, files and CLI arguments. For HTTP, use `IParsable<T>` model binding for route values or a `JsonConverter` for a parsed type in a `[FromBody]` payload. Every parsed type in `Shared.Domain` still gets a `JsonConverter`, even if it is only a route value today, and `ParsedDomainTypesDeclareAJsonConverter` checks it: once the type ends up in a response, a missing converter writes it as `{}` with no error. A parsed type that never leaves the host, such as `JwtAudience` in `Shared.Host`, doesn't need one.
+
+  Rows, messages and clients that predate a parser don't change with it. Before introducing or tightening one, check what is already stored and sent, and migrate it in the same change: otherwise old rows fail to load and existing clients start getting 400s.
 
 - **Keep the published schema honest.** A parsed type must still be documented as the `string`/`integer` it is on the wire, or every generated client changes. Don't guess what Swashbuckle will do; check it. See `MapType<Auth0Id>` and `Auth0IdParameterFilter` in `Shared.Host/Swagger/` (route values bound through `TryParse` need the filter too), `RespectRequiredConstructorParameters` and the enum converter in `DefaultOptions` (`Shared.Host/HostBuilder.cs`), and the tests in `Shared.Host.Test/ResponseModelTest.cs` and `IsDocumentedAsAStringInSwagger` in `Shared.Host.Test/ParsedTypeTest.cs`.
 
@@ -144,9 +181,9 @@ Testing is good, impossible is better: a state that can't be represented needs n
 The first two are peers, not a ranking. They cover different facts: the type system constrains values in code and fails at compile time at every call site; the schema constrains data at rest for every writer, including the ones outside this codebase. Neither covers the other's ground, so the kind of fact decides which one applies — and a persisted fact usually wants both. For the rest, prefer the earliest check that expresses the rule clearly:
 
 1. **The type system.** When a rule fits a type or method signature, the compiler can catch misuse at every call. Examples: a strongly typed id, a record with no public setters, `Results<...>` instead of `IActionResult`, a parsed type instead of a validated `string`. See "Abstractions that carry the rules" above.
-2. **The database schema.** The type system for data that outlives the process, and the cheapest boundary when more than one writer crosses it. The same guarantee is reachable in code — don't expose the `DbSet`, return validated types from a repository, and let an architecture test keep the `DbSet` unreachable — and that has an advantage a constraint does not: it validates on read as well as write. What it cannot cover is writers outside this codebase: a migration, a script, another service, a DBA. And a validated collection needs the whole set in memory, which a bounded aggregate allows and a large table does not. `NOT NULL`, `PRIMARY KEY`, `UNIQUE`, `CHECK`, composite foreign keys and partial unique indexes are what you reach for when those costs are not worth paying: "an equipment belongs to one system" is a `NOT NULL` foreign key, "an equipment never has two open assignments" is a unique index on the open rows, "an equipment and its system share a tenant" is a composite foreign key. Model the data so the constraint can exist, and decide it while modelling rather than after the code is written: adding a constraint later means cleaning up rows that already violate it. Where the schema still can't express the rule, column privileges (`REVOKE UPDATE (system_id)`) cover the writes your code never makes.
+2. **The database schema.** The type system for data that outlives the process, and the cheapest boundary when more than one writer crosses it. The same guarantee is reachable in code — don't expose the `DbSet`, return validated types from a repository, and let an architecture test keep the `DbSet` unreachable — and that has an advantage a constraint does not: it validates on read as well as write. What it cannot cover is writers outside this codebase: a migration, a script, another service, a DBA. Inside it, two requests can pass the same cross-row check at once and both write, so a cross-row rule still needs a single owner (below) or a constraint. And a validated collection needs the whole set in memory, which a bounded aggregate allows and a large table does not. `NOT NULL`, `PRIMARY KEY`, `UNIQUE`, `CHECK`, composite foreign keys and partial unique indexes are what you reach for when those costs are not worth paying: "an equipment belongs to one system" is a `NOT NULL` foreign key, "an equipment never has two open assignments" is a unique index on the open rows, "an equipment and its system share a tenant" is a composite foreign key. Model the data so the constraint can exist, and decide it while modelling rather than after the code is written: adding a constraint later means cleaning up rows that already violate it. Where the schema still can't express the rule, column privileges (`REVOKE UPDATE (system_id)`) cover the writes your code never makes.
 3. **An analyzer or banned symbol.** When the rule is "never call X", `BannedSymbols.txt` or an existing analyzer turns it into a build error.
-4. **An architecture test.** When the rule spans types and the compiler can't express it — "every id lives in this namespace and has a private `Guid` constructor", "domain types have no public setters or `init` accessors", "every endpoint declares its authorization" — add a reflection-based test to `Shared.Host.Test/ArchitectureTest.cs`. A convention that only lives in a README or in review comments will eventually be broken; a test that names the offending type won't let it.
+4. **An architecture test.** When the rule spans types and the compiler can't express it — "every id has a private `Guid` constructor", "domain types have no public setters or `init` accessors", "every endpoint declares its authorization" — add a reflection-based test to `Shared.Host.Test/ArchitectureTest.cs`. A convention that only lives in a README or in review comments will eventually be broken; a test that names the offending type won't let it.
 5. **A runtime guard.** Check the value where the relevant facts are known. A guard is often the clearest choice for a rule that depends on runtime state or applies in just one place. Explain the invariant in a comment when the reason for the check isn't apparent, and put the reason in the exception message too. A guard is only as strong as the next person's ability to tell whether it is load-bearing: one that sits far from where the violation would be written is deleted by whoever it blocks, and a generic failure message is an invitation to delete it.
 
 **Owning the state beats coordinating it — where one process can own it.** A cross-row rule needs atomicity, and if an aggregate can have a single authoritative writer, that is cheaper than any lock. Give the aggregate one owner that applies changes to an in-memory value and hands readers an immutable snapshot, and the rule is checked once, with no coordination at all; the database becomes a persistence detail rather than the meeting point between processes. That trades a database constraint for an operational assumption — exactly one process owns the aggregate — which no type enforces, so record it with the truths below and keep the constraint as the backstop that tells you when it stopped being true. Where several processes must write, the constraint is the mechanism rather than a backstop, and this option is not available. Ordering matters: the change has to be durable before the new snapshot is published, or a crash leaves memory ahead of what was stored.

@@ -146,7 +146,7 @@ Which means the values for Bar and Baz can only be set once, when creating an in
 public record Foo(int Bar, int Baz);
 ```
 
-It is not. Positional parameters generate `init` accessors, so `foo with { Bar = 2 }` produces a changed copy, and because the copy keeps the same identity, persisting it is an update. Where a value must not change after construction, declare the properties `get`-only and assign them in the constructor:
+It is not. Positional parameters generate `init` accessors, so `foo with { Bar = 2 }` produces a changed copy without running the constructor, and because the copy keeps the same identity, persisting it is an update. So declare the properties `get`-only and assign them in the constructor:
 
 ```csharp
 public sealed record Foo
@@ -468,7 +468,26 @@ public class Repository<T>(AppDbContext db) : IRepository<T>
 }
 ```
 
-There's only one add and one update, both take a collection, so a single entity is just `Add([order], ct)` or `Update([order with { Status = OrderStatus.Shipped }], ct)`. Reads are `AsNoTracking` and the change tracker is cleared after every save, so nothing is tracked between calls. That's what lets update work with [records without public setters](#public-setters-considered-harmful): you read an entity, create a copy with `with { ... }` and hand the copy to `Update`, without EF complaining that another instance with the same key is already tracked.
+There's only one add and one update, both take a collection, so a single entity is just `Add([order], ct)` or `Update([order.Ship()], ct)`. `Ship` builds the changed copy through the constructor, so the constructor's checks run for it too:
+
+```csharp
+public Order Ship() => new(Id, UserId, OrderStatus.Shipped, CreatedAt, Total);
+```
+
+Reads are `AsNoTracking` and the change tracker is cleared after every save, so nothing is tracked between calls. That's what lets update work with [records without public setters](#public-setters-considered-harmful): you read an entity, build the changed copy and hand it to `Update`, without EF complaining that another instance with the same key is already tracked.
+
+EF Core doesn't map `get`-only properties by convention, so map each one in `OnModelCreating`. EF then reads rows through the constructor, matching its parameters to the mapped properties by name. A property you forget to map fails as soon as the model is built, with "No suitable constructor was found":
+
+```csharp
+modelBuilder.Entity<Order>(builder =>
+{
+    builder.Property(o => o.Id);
+    builder.Property(o => o.UserId);
+    builder.Property(o => o.Status);
+    builder.Property(o => o.CreatedAt);
+    builder.Property(o => o.Total);
+});
+```
 
 Each query is then written where it's needed, either directly in the controller, or in a service if there's business logic involved, and it becomes exactly one SQL query with the filtering, ordering, paging and projection done in the database:
 

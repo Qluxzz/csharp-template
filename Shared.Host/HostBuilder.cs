@@ -19,11 +19,23 @@ using static System.Net.Mime.MediaTypeNames;
 
 namespace Shared.Host;
 
-public record BearerTokenSettings(
-    JwtAudience ValidAudience,
-    JwtIssuer ValidIssuer,
-    SymmetricSecurityKey SigningKey
-);
+public record BearerTokenSettings
+{
+    public JwtAudience ValidAudience { get; }
+    public JwtIssuer ValidIssuer { get; }
+    public SymmetricSecurityKey SigningKey { get; }
+
+    public BearerTokenSettings(
+        JwtAudience validAudience,
+        JwtIssuer validIssuer,
+        SymmetricSecurityKey signingKey
+    )
+    {
+        ValidAudience = validAudience;
+        ValidIssuer = validIssuer;
+        SigningKey = signingKey;
+    }
+}
 
 public class SharedHostBuilder
 {
