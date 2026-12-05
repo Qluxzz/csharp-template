@@ -81,7 +81,9 @@ Testing is good; making violations impossible is better. Prefer the earliest cle
 3. **Architecture tests:** Structural tests for cross-type/module rules compilers can't express (e.g. immutable domain types, endpoint auth declarations, forbidden layer imports).
    - State *why* the rule exists (link docs/code that depend on it).
    - Collect and report *all* violations in one assertion; temporarily introduce a violation to verify the error names it.
+   - Include *how to fix the violation* (or the reference type/doc to follow) in the failure message so humans and coding agents can self-correct on the first failing test run.
    - Guard against vacuous passes: assert that every discovery query finds at least one known target.
+   - Graduate repeated mistakes: whenever a structural convention is missed more than once (in review or by an agent), turn it into an analyzer rule or architecture test instead of adding more prose.
 4. **Runtime guards:** Best for runtime-state or single-site rules. Check close to where facts are known; explain the invariant in a comment and error message. Include identifying context for *which* invariant broke, but never log secrets.
 
 **One mechanism rarely closes a rule.** Enumerate every mutation or write path (e.g. setter, copy-with-override, API payload, persistence write) and verify each path is covered. Treat "there's a guard somewhere" as open, not closed.
