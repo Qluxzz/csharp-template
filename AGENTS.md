@@ -47,7 +47,8 @@ Packages are centrally versioned in `Directory.Packages.props`. Never put a `Ver
 
 - **Tests:** Extend `Shared.Host.Test` alongside any change, including the failure cases your change introduces.
 - **Architecture tests:** `Shared.Host.Test/ArchitectureTest.cs` enforces:
-  - `ProductionTypesHaveNoPublicSettersOrInitAccessors` across `Shared.Domain` and `Shared.Host`
+  - `ProductionTypesHaveNoPublicSetters` across `Shared.Domain` and `Shared.Host`
+  - `DomainTypesHaveNoPublicInitAccessors` across `Shared.Domain` (host/API DTOs may use positional records / `init`)
   - `ParsedDomainTypesDeclareAJsonConverter` across `Shared.Domain`
   - `StronglyTypedIdsCanBeMappedByTheEntityFrameworkValueConverter` across `Shared.Domain`
   - `ReflectionFindsTheTypesTheRulesAreCheckedAgainst` (extend this whenever a new reflection query is added)

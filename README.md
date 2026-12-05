@@ -166,7 +166,7 @@ public sealed record Foo
 }
 ```
 
-`with` cannot assign a `get`-only member, so the compiler rejects the update. That is the difference between "no public setters" and "cannot change".
+`with` cannot assign a `get`-only member, so the compiler rejects the update. That is the difference between "no public setters" and "cannot change". Keep domain types (`Shared.Domain`) `get`-only with explicit constructors; positional records / `init` accessors are fine for host/API DTOs that carry no constructor invariants.
 
 ## Parse don't validate, primitive obsession
 

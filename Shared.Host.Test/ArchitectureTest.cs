@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using Shared.Domain;
 using StronglyTypedIds;
@@ -32,8 +33,13 @@ public class ArchitectureTest
                     )
             );
 
+    private static IEnumerable<Type> DomainTypes() => _domainAssembly.GetExportedTypes();
+
     private static IEnumerable<Type> ProductionTypes() =>
-        _domainAssembly.GetExportedTypes().Concat(_hostAssembly.GetExportedTypes());
+        DomainTypes().Concat(_hostAssembly.GetExportedTypes());
+
+    private static bool IsInitOnly(MethodInfo setMethod) =>
+        setMethod.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit));
 
     [Fact]
     public void ReflectionFindsTheTypesTheRulesAreCheckedAgainst()
@@ -42,6 +48,7 @@ public class ArchitectureTest
         // other test in this class pass vacuously.
         Assert.Contains(typeof(ExampleId), StronglyTypedIds());
         Assert.Contains(typeof(Auth0Id), ParsedTypes());
+        Assert.Contains(typeof(Auth0Id), DomainTypes());
         Assert.Contains(typeof(BearerTokenSettings), ProductionTypes());
     }
 
@@ -78,16 +85,39 @@ public class ArchitectureTest
     }
 
     [Fact]
-    public void ProductionTypesHaveNoPublicSettersOrInitAccessors()
+    public void ProductionTypesHaveNoPublicSetters()
     {
-        // See "Public Setters considered harmful" in README.md. A public `init` accessor counts
-        // too: a positional record generates one per parameter, and `with` uses them to make a
-        // changed copy without running the constructor.
+        // See "Public Setters considered harmful" in README.md. Public mutable setters break
+        // immutability and record value equality across both domain and host types. Replace with
+        // get-only properties (in Shared.Domain) or init/positional records (for host DTOs).
         var violations = ProductionTypes()
             .SelectMany(t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance))
-            .Where(p => p.SetMethod is { IsPublic: true })
-            .Select(p => $"{p.DeclaringType?.FullName}.{p.Name}");
+            .Where(p => p.SetMethod is { IsPublic: true } setMethod && !IsInitOnly(setMethod))
+            .Select(p => $"{p.DeclaringType?.FullName}.{p.Name}")
+            .ToList();
 
-        Assert.Empty(violations);
+        Assert.True(
+            violations.Count == 0,
+            $"Public setters found (use get-only properties in Shared.Domain, or init/positional records for host DTOs — see docs/CSHARP.md): {string.Join(", ", violations)}"
+        );
+    }
+
+    [Fact]
+    public void DomainTypesHaveNoPublicInitAccessors()
+    {
+        // See "Public Setters considered harmful" in README.md. A positional record generates
+        // public `init` accessors, letting `with { ... }` make a changed copy that skips the
+        // constructor and its invariants. Keep domain types get-only with explicit constructors;
+        // positional records / `init` accessors are allowed for host/API DTOs.
+        var violations = DomainTypes()
+            .SelectMany(t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            .Where(p => p.SetMethod is { IsPublic: true } setMethod && IsInitOnly(setMethod))
+            .Select(p => $"{p.DeclaringType?.FullName}.{p.Name}")
+            .ToList();
+
+        Assert.True(
+            violations.Count == 0,
+            $"Public init accessors found on domain types (declare get-only properties assigned in an explicit constructor — see docs/CSHARP.md): {string.Join(", ", violations)}"
+        );
     }
 }

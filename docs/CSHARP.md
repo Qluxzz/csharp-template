@@ -15,13 +15,13 @@ With `TreatWarningsAsErrors` enabled and analyzer packages referenced in `Direct
 - File-scoped namespaces; `using` outside the namespace.
 - Primary constructors where a class just wraps a single dependency (e.g. `public class AppHost(WebApplication webApplication)`).
 - Private fields and constants are `_camelCase`, including `static readonly` fields.
-- **Records over classes for anything that is just data, with no public setters or `init` accessors.** Declare `get`-only properties and assign them in a constructor. A positional record generates `init` properties, so `with { ... }` could make a changed copy that skips the constructor and keeps the original's identity; don't turn a record into a positional one, even as a cleanup — including nested union cases and `record struct`s. To change a record, add a method that returns a new instance through the constructor, such as `order.Ship()`.
+- **Records over classes for anything that is just data, with no public `set` accessors anywhere, and no `init` accessors or positional records on domain types.** In domain types (`Shared.Domain`), declare `get`-only properties and assign them in an explicit constructor: a positional record generates `init` properties, so `with { ... }` could make a changed copy that skips constructor invariants and keeps the original's identity — don't turn a domain record into a positional one, even as a cleanup (including nested union cases and `record struct`s). To change a domain record, add a method that returns a new instance through the constructor, such as `order.Ship()`. For host/API DTOs that carry no constructor invariants, positional records / `init` accessors are fine.
 
   ```csharp
-  // Bad: positional syntax generates init properties (even on nested cases and record structs).
+  // Bad (in domain types): positional syntax generates init properties (even on nested cases and record structs).
   public sealed record EmailOnly(Email Email) : ContactInfo;
 
-  // Good: get-only properties assigned in an explicit constructor.
+  // Good (in domain types): get-only properties assigned in an explicit constructor.
   public sealed record EmailOnly : ContactInfo
   {
       public Email Email { get; }
