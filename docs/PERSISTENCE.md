@@ -15,14 +15,14 @@ Model the schema so invariants can be expressed as constraints, and decide them 
 
 Reach for standard constraints when code-level validation isn't worth the cost:
 - `NOT NULL`, `PRIMARY KEY`, `UNIQUE`, and `CHECK` for required values, identities, uniqueness, and field/row combinations.
-- **Composite foreign keys** on every participating relationship for shared-parent invariants (e.g. an assignment references both `(equipment_id, tenant_id)` and `(system_id, tenant_id)` so both sides share a tenant).
+- **Composite foreign keys** on every participating relationship for shared-parent invariants (e.g. an assignment references both `(item_id, group_id)` and `(owner_id, group_id)` so both sides share the same parent/group).
 - **Partial unique indexes** (`UNIQUE ... WHERE ...`) for conditional uniqueness (e.g. an equipment never has two open assignments).
 
 # Privileges for write-path immutability
 
 Where constraints alone can't express immutability, database privileges can cover writes the application should never make — in engines that support roles and privileges (such as PostgreSQL or SQL Server):
 
-- **Append-only or non-updatable tables:** grant the app role only `SELECT`, `INSERT`, and `DELETE` (or only `SELECT` and `INSERT` if rows are never deleted).
+- **Append-only tables:** grant the app role only `SELECT` and `INSERT` (never `UPDATE` or `DELETE`). For non-updatable tables where rows may be removed, grant `SELECT`, `INSERT`, and `DELETE`.
 - **Fixed columns:** grant `UPDATE` only on the columns that may change (e.g. `GRANT UPDATE (name, status) ON equipment TO app`). In PostgreSQL, revoking one column leaves a table-level `UPDATE` grant in place — never grant table-level `UPDATE` at all; grant `UPDATE` only on the mutable columns.
 - **Separate migration and app roles:** never run the application as the table owner, because owners retain every privilege; run migrations under a separate role.
 - **Mind the `DELETE` + `INSERT` bypass:** restricting `UPDATE` does not stop a delete followed by an insert reusing the same ID.
@@ -49,4 +49,4 @@ Stored rows do not change when you add a parser or constraint. Before introducin
 
 # Testing persistence
 
-Use the **real database engine** in tests rather than mocking repositories, ORMs, or query builders, and **never use in-memory database providers** (such as EF Core's `UseInMemoryDatabase`) — e.g. Testcontainers for client-server databases, or an isolated real database instance for embedded engines like SQLite. In-memory fakes run queries in the host language and miss SQL translation failures, constraint behaviour, transaction semantics, and collation/null differences.
+Use the **same real database engine as production** in tests rather than mocking repositories, ORMs, or query builders, and **never use in-memory database providers** (such as EF Core's `UseInMemoryDatabase`) — e.g. Testcontainers for client-server databases, or an isolated real database instance when production itself uses an embedded engine like SQLite. In-memory fakes run queries in the host language and miss SQL translation failures, constraint behaviour, transaction semantics, and collation/null differences.
