@@ -15,7 +15,7 @@ Model the schema so invariants can be expressed as constraints, and decide them 
 
 Reach for standard constraints when code-level validation isn't worth the cost:
 - `NOT NULL`, `PRIMARY KEY`, `UNIQUE`, and `CHECK` for required values, identities, uniqueness, and field/row combinations.
-- **Composite foreign keys** for shared-parent invariants (e.g. an equipment and its system share a tenant).
+- **Composite foreign keys** on every participating relationship for shared-parent invariants (e.g. an assignment references both `(equipment_id, tenant_id)` and `(system_id, tenant_id)` so both sides share a tenant).
 - **Partial unique indexes** (`UNIQUE ... WHERE ...`) for conditional uniqueness (e.g. an equipment never has two open assignments).
 
 # Privileges for write-path immutability
@@ -23,19 +23,21 @@ Reach for standard constraints when code-level validation isn't worth the cost:
 Where constraints alone can't express immutability, database privileges can cover writes the application should never make — in engines that support roles and privileges (such as PostgreSQL or SQL Server):
 
 - **Append-only or non-updatable tables:** grant the app role only `SELECT`, `INSERT`, and `DELETE` (or only `SELECT` and `INSERT` if rows are never deleted).
-- **Fixed columns:** grant `UPDATE` only on the columns that may change (e.g. `GRANT UPDATE (name, status) ON equipment TO app`). In PostgreSQL, revoking one column leaves a table-level `UPDATE` grant in place — never grant table-level `UPDATE` first.
+- **Fixed columns:** grant `UPDATE` only on the columns that may change (e.g. `GRANT UPDATE (name, status) ON equipment TO app`). In PostgreSQL, revoking one column leaves a table-level `UPDATE` grant in place — never grant table-level `UPDATE` at all; grant `UPDATE` only on the mutable columns.
 - **Separate migration and app roles:** never run the application as the table owner, because owners retain every privilege; run migrations under a separate role.
 - **Mind the `DELETE` + `INSERT` bypass:** restricting `UPDATE` does not stop a delete followed by an insert reusing the same ID.
 
 In embedded engines without roles or user privileges (such as SQLite), rely on schema constraints, triggers where appropriate, and repository/architecture boundaries, and record any remaining unprotected paths explicitly.
 
-# Single-process ownership vs. database coordination
+# Database coordination vs. single-process ownership
 
-A cross-row rule needs atomicity. Where **exactly one process** can authoritatively write an aggregate, giving it one owner that applies changes to an in-memory value and hands readers immutable snapshots checks cross-row rules once with no locks or coordination — turning the database into a persistence detail rather than a meeting point between processes.
+A cross-row rule needs atomicity:
 
-- **Durability ordering matters:** persist the change durably *before* publishing the new in-memory snapshot, or a crash leaves memory ahead of storage.
-- **Record the operational assumption:** "only one process writes this aggregate" is not enforced by a type, so document it explicitly (see recorded truths in [CODING_STANDARDS.md](./CODING_STANDARDS.md)) and keep the database constraint as a backstop that fires if that assumption ever breaks.
-- **Multi-process deployments:** when multiple processes or instances must write concurrently, single-process ownership is not available — database constraints and transactions are the primary enforcement mechanism, not a backstop.
+- **Multi-process deployments (the default):** when multiple processes or replicas must write concurrently, database constraints and transactions are the primary enforcement mechanism, not a backstop — single-process ownership is not available.
+- **Atomic side effects (transactional outbox):** when a state change must trigger an outbound effect (webhook, event, notification), write the outbox or audit row **in the same database transaction** as the state change — never after commit and never via an in-memory fire-and-forget queue that drops work on restart.
+- **Single-process ownership (narrow exception):** only when **exactly one process** can authoritatively write an aggregate may an in-memory owner apply changes and hand readers immutable snapshots without locks — turning the database into a persistence detail:
+  - **Durability ordering matters:** persist the change durably *before* publishing the new in-memory snapshot, or a crash leaves memory ahead of storage.
+  - **Record the operational assumption:** "only one process writes this aggregate" is not enforced by a type, so document it explicitly (see recorded truths in [CODING_STANDARDS.md](./CODING_STANDARDS.md)) and keep the database constraint as a backstop that fires if that assumption ever breaks.
 
 # Closing every persistence write path
 

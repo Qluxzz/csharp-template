@@ -58,7 +58,7 @@ Redesign abstractions that require reading docs/implementation to avoid silent m
 ### Parsing at the boundary
 
 - **Parse once, where data crosses a trust boundary.** The boundary is wherever data arrives from something you don't control — HTTP requests and responses, URL params, user inputs, RPC/real-time hubs, queues, other services, storage/DB rows, config, files, CLI args — not every call between your own types. Convert it into domain types or reject it explicitly before acting, then pass typed values inward: inside the boundary the type is the guarantee, so a repeated check means the parse happened in the wrong place. (Well-formed input can still fail domain rules, e.g. out of stock.)
-- **Migrate existing data and clients before tightening parsers.** Check stored data, in-flight messages, and active clients first, and migrate them in the same change — otherwise old data fails to load and clients break with `400`s.
+- **Migrate existing data and clients before tightening parsers.** Check stored data, in-flight messages, and active clients first, and migrate them in the same change — otherwise old data fails to load and clients break with `400`s. Keep the boundary parser strict to the canonical format rather than silently normalizing malformed inputs on every read; repair legacy data in the migration instead.
 - **Keep published schemas honest.** Parsed domain types must document their actual wire primitive (string/integer) in OpenAPI/schemas so generated clients don't change. Verify emitted schemas; never guess.
 
 ## Visible state and effects

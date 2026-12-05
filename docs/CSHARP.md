@@ -5,7 +5,7 @@
 With `TreatWarningsAsErrors` enabled and analyzer packages referenced in `Directory.Build.props`, these are compiler errors rather than preferences:
 
 - **No `!` (null-forgiving operator).** Enforced by `Nullable.Extended.Analyzer`. If you believe a value can't be null at that point, the type is modelled wrong — fix the type. When a null really is impossible-but-unprovable, the house pattern is `?? throw new UnreachableException(...)`, carrying enough context that the next person can debug it rather than guess (such as the `.SingleOrDefault()` pattern). Include the context that identifies *which* invariant broke, and only state you believe is safe to log; don't serialize secrets into an exception message.
-- **Forward `CancellationToken` (CA2016) and observe async results** (`Microsoft.VisualStudio.Threading.Analyzers`; `VSTHRD110` requires an explicit pragma for any legitimate fire-and-forget).
+- **Forward `CancellationToken` (CA2016) and observe async results** (`Microsoft.VisualStudio.Threading.Analyzers`; `VSTHRD110` bans unobserved tasks — pragmas are reserved for teardown/disposal, never business side effects that must survive restarts).
 - **Time comes from an injected `TimeProvider`.** `BannedSymbols.txt` bans `DateTime`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, and `TimeProvider.System`. Register `TimeProvider.System` once at host startup; take `TimeProvider` as a dependency and call `GetUtcNow()`. Pass the resulting timestamp into pure decisions such as `IsExpired(expiresAt, now)`. Tests control time by registering their own `TimeProvider` through DI.
 
 # Conventions
@@ -15,7 +15,20 @@ With `TreatWarningsAsErrors` enabled and analyzer packages referenced in `Direct
 - File-scoped namespaces; `using` outside the namespace.
 - Primary constructors where a class just wraps a single dependency (e.g. `public class AppHost(WebApplication webApplication)`).
 - Private fields and constants are `_camelCase`, including `static readonly` fields.
-- **Records over classes for anything that is just data, with no public setters or `init` accessors.** Declare `get`-only properties and assign them in a constructor. A positional record generates `init` properties, so `with { ... }` could make a changed copy that skips the constructor and keeps the original's identity; don't turn a record into a positional one, even as a cleanup. To change a record, add a method that returns a new instance through the constructor, such as `order.Ship()`.
+- **Records over classes for anything that is just data, with no public setters or `init` accessors.** Declare `get`-only properties and assign them in a constructor. A positional record generates `init` properties, so `with { ... }` could make a changed copy that skips the constructor and keeps the original's identity; don't turn a record into a positional one, even as a cleanup — including nested union cases and `record struct`s. To change a record, add a method that returns a new instance through the constructor, such as `order.Ship()`.
+
+  ```csharp
+  // Bad: positional syntax generates init properties (even on nested cases and record structs).
+  public sealed record EmailOnly(Email Email) : ContactInfo;
+
+  // Good: get-only properties assigned in an explicit constructor.
+  public sealed record EmailOnly : ContactInfo
+  {
+      public Email Email { get; }
+
+      public EmailOnly(Email email) => Email = email;
+  }
+  ```
 - **Watch out for mutable state inside records.** Mutable state behind a shared reference makes a `record`'s generated `Equals` lie (see [RECORDS.md](./RECORDS.md)).
 - **Swagger publishes XML comments on public API**, so a `<summary>` becomes user-facing docs. `CS1591` is suppressed, so a missing summary doesn't fail the build; write one where it tells an API consumer something the name doesn't.
 - **Return expected failures as values, not exceptions:** `TypedResults`/`Results<...>` in controllers and endpoints, and a result type — a closed hierarchy, or `union` once targeting `net11.0` — for a domain operation with several expected outcomes. Exceptions are for bugs and unrecoverable states.
