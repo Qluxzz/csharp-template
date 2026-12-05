@@ -4,7 +4,7 @@ This template contains everything I normally use when building a C# application 
 
 # Example
 
-[`Example`](Example/Example.csproj) is a minimal web app that references `Shared.Host`, so `dotnet run --project Example` gives you a running host to start from. Because it's the entry project, it also owns [`appsettings.json`](Example/appsettings.json) — configuration is read from the content root of the app that calls `SharedHostBuilder.Build`, never from a library.
+[`Example`](Example/Example.csproj) is a minimal web app that references `Shared.Host`, so `dotnet run --project Example` gives you a running host to start from. It's the entry project, so [`appsettings.json`](Example/appsettings.json) lives there: configuration is read from the content root of the app that calls `SharedHostBuilder.Build`, never from a library.
 
 # Directory.Build.props
 
@@ -20,15 +20,7 @@ This project uses centralized package management so all packages used and their 
 
 # Pipeline
 
-The included pipeline verifies all files are formatted using csharpier, builds the solution including `Example`, and runs all tests.
-
-# Logging
-
-`Shared.Host` is a library, so it can't own an `appsettings.json`: configuration is read from the content root of the app that calls `SharedHostBuilder.Build`, which is the web project referencing the library — in this repo that's [`Example`](Example/Example.csproj). [`Example/appsettings.json`](Example/appsettings.json) is where the logging setup lives, so `dotnet run --project Example` shows it in action.
-
-`CreateSlimBuilder` already registers console logging and binds `Logging` from configuration, so `SharedHostBuilder` doesn't hardcode the format. It's tempting to call `AddSimpleConsole(options => ...)` there to provide defaults, but `Configure` delegates are applied after configuration binding, so they silently override the app's `appsettings.json` — the settings look configurable while being ignored.
-
-`Microsoft.AspNetCore` is set to `Warning` so the framework isn't chatty, which would also hide `UseHttpLogging`'s request logs, since they're written at `Information`. The explicit `Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware` entry turns that one category back on, and as the more specific category it wins over the broader `Microsoft.AspNetCore` rule.
+The included pipeline verifies all files are formatted using csharpier, builds the solution, and runs all tests.
 
 # Analyzers
 

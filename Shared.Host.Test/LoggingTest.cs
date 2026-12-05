@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
@@ -32,5 +33,27 @@ public class LoggingTest
         Assert.Equal("HH:mm:ss.fff zzz ", formatter.TimestampFormat);
         Assert.True(formatter.SingleLine);
         Assert.True(formatter.UseUtcTimestamp);
+    }
+
+    /// <summary>
+    /// The host adds the middleware but leaves which parts of a request and response are logged
+    /// to the app's HttpLogging section, so a consumer can add headers or bodies without a code
+    /// change.
+    /// </summary>
+    [Fact]
+    public void HttpLoggingFieldsShouldComeFromConfiguration()
+    {
+        var host = new SharedHostBuilder().Build([
+            "--HttpLogging:LoggingFields=RequestProperties,ResponseBody",
+        ]);
+
+        var httpLogging = host
+            .Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<HttpLoggingOptions>>()
+            .Value;
+
+        Assert.Equal(
+            HttpLoggingFields.RequestProperties | HttpLoggingFields.ResponseBody,
+            httpLogging.LoggingFields
+        );
     }
 }

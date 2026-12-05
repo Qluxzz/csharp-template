@@ -202,14 +202,10 @@ public class SharedHostBuilder
             builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(policy);
         }
 
-        builder.Services.AddHttpLogging(logging =>
-        {
-            // Include request body in http logging so model binding errors can easily be diagnosed
-            logging.LoggingFields =
-                HttpLoggingFields.RequestPropertiesAndHeaders
-                | HttpLoggingFields.RequestBody
-                | HttpLoggingFields.ResponsePropertiesAndHeaders;
-        });
+        builder.Services.AddHttpLogging();
+        builder.Services.Configure<HttpLoggingOptions>(
+            builder.Configuration.GetSection("HttpLogging")
+        );
 
         // Registering services is not dependant on the order
         customServices?.Invoke(builder.Configuration, builder.Services);
