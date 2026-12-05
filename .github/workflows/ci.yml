@@ -19,5 +19,8 @@ jobs:
       - name: Check formatting
         run: dotnet tool run csharpier check .
 
+      - name: Build
+        run: dotnet build
+
       - name: Run tests
         run: dotnet test

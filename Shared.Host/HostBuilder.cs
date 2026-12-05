@@ -6,11 +6,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Shared.Host.Json;
@@ -76,13 +76,6 @@ public class SharedHostBuilder
         var options = new WebApplicationOptions() { Args = args };
 
         var builder = WebApplication.CreateSlimBuilder(options);
-
-        builder.Logging.AddSimpleConsole(options =>
-        {
-            options.TimestampFormat = "yyyy-MM-dd HH:mm:ss.fff zzz ";
-            options.UseUtcTimestamp = false;
-            options.SingleLine = true;
-        });
 
         builder.Services.AddRouting();
 
@@ -209,10 +202,21 @@ public class SharedHostBuilder
             builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(policy);
         }
 
+        builder.Services.AddHttpLogging(logging =>
+        {
+            // Include request body in http logging so model binding errors can easily be diagnosed
+            logging.LoggingFields =
+                HttpLoggingFields.RequestPropertiesAndHeaders
+                | HttpLoggingFields.RequestBody
+                | HttpLoggingFields.ResponsePropertiesAndHeaders;
+        });
+
         // Registering services is not dependant on the order
         customServices?.Invoke(builder.Configuration, builder.Services);
 
         var app = builder.Build();
+
+        app.UseHttpLogging();
 
         // Here the order of the UseX methods is important
         // https://learn.microsoft.com/en-us/aspnet/core/fundamentals/middleware#middleware-order

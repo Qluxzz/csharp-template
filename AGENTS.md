@@ -18,10 +18,11 @@ While iterating, run the narrowest useful tests: a single project or class (for 
 
 ```bash
 dotnet tool run csharpier check .        # CI formatting gate
+dotnet build                             # compiles every project, including Example
 dotnet test                              # builds and runs all tests
 ```
 
-`dotnet test` builds first and fails on any analyzer warning, so there is no separate `dotnet build` step.
+`dotnet test` builds the test projects and fails on any analyzer warning, but it doesn't compile projects outside their graph such as `Example`, so run `dotnet build` as well.
 
 **Lock files.** `Directory.Build.props` sets both `RestorePackagesWithLockFile` and `RestoreLockedMode`. Adding a package or bumping a version makes restore fail until the lock file is regenerated:
 
