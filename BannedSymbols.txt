@@ -5,3 +5,6 @@ T:System.DateTime; Use DateTimeOffset, read from an injected TimeProvider, for t
 P:System.DateTimeOffset.Now; Inject TimeProvider and call GetUtcNow() instead.
 P:System.DateTimeOffset.UtcNow; Inject TimeProvider and call GetUtcNow() instead.
 P:System.TimeProvider.System; Inject TimeProvider instead; the host registers TimeProvider.System once.
+
+# Ban EF Core's in-memory database provider — use a real database (e.g. Testcontainers) in tests
+T:Microsoft.EntityFrameworkCore.InMemoryDbContextOptionsExtensions; Never use EF Core's in-memory database provider; use a real database (e.g. Testcontainers) in tests.

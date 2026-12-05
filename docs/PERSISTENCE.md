@@ -49,4 +49,4 @@ Stored rows do not change when you add a parser or constraint. Before introducin
 
 # Testing persistence
 
-Use the **real database engine** in tests rather than mocking repositories, ORMs, or query builders — e.g. Testcontainers for client-server databases, or an isolated real database instance for embedded engines like SQLite. In-memory fakes run queries in the host language and miss SQL translation failures, constraint behaviour, transaction semantics, and collation/null differences.
+Use the **real database engine** in tests rather than mocking repositories, ORMs, or query builders, and **never use in-memory database providers** (such as EF Core's `UseInMemoryDatabase`) — e.g. Testcontainers for client-server databases, or an isolated real database instance for embedded engines like SQLite. In-memory fakes run queries in the host language and miss SQL translation failures, constraint behaviour, transaction semantics, and collation/null differences.

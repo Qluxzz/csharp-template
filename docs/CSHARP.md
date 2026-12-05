@@ -105,7 +105,7 @@ public sealed record Contact
 
 ## Enforcing rules in .NET
 
-- **Database access:** Don't expose `DbSet` directly if you want code-level validation on read and write; return validated types from a repository and use an architecture test to keep `DbSet` unreachable. Still pair that with database constraints for writers outside the codebase and concurrent cross-row rules.
+- **Database access:** Never inject `DbContext` or `DbSet` into endpoints or controllers — enforce this with an architecture test. Instead, expose a repository with an `IQueryable<T>` (`AsNoTracking`) for reads plus only the minimal add/upsert methods needed, steering updates and deletes toward `ExecuteUpdate`/`ExecuteDelete` rather than tracked entities (see the Repositories section in [README.md](../README.md)). Still pair that with database constraints for writers outside the codebase and concurrent cross-row rules.
 - **Architecture tests:** Use reflection-based tests (collecting all violations and asserting `Assert.Empty(violations)`) for rules the compiler can't express across types — such as "every strongly typed ID has a private `Guid` constructor", "production types have no public setters or `init` accessors", "every parsed domain type declares a `JsonConverter`", or "every endpoint declares its authorization". Guard every reflection query with a test asserting that it discovers at least one known type.
 
 # Testing in .NET
@@ -114,6 +114,6 @@ Applying the testing rules from [CODING_STANDARDS.md](./CODING_STANDARDS.md) in 
 
 - **Drive HTTP endpoints through `TestServer`** and SignalR hubs through the test host. Drop down to unit tests only for standalone contracts like pure domain logic or shared converters.
 - **Control time via `TimeProvider`** registered through DI instead of mocking around static clocks.
-- **Don't mock repositories, `DbContext`, or `IQueryable`** — an in-memory query runs as LINQ to objects and misses EF translation failures and SQL semantics. Use a real database (Testcontainers).
+- **Don't mock repositories, `DbContext`, or `IQueryable`, and never use EF Core's `UseInMemoryDatabase`** — even Microsoft recommends against the in-memory provider; in-memory queries run as LINQ to objects and miss EF translation failures, constraints, transactions, and SQL semantics. Use a real database (Testcontainers).
 - **No `InternalsVisibleTo`** or visibility changes added solely so tests can reach into production types.
 - **Name tests after the rule they protect** (e.g. `EnumsShouldBeReturnedAsStrings`, `UnauthorizedAccessIsNotAllowedIfUseBearerTokenBeenCalled`).
