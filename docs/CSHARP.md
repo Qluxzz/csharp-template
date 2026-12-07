@@ -35,7 +35,7 @@ With `TreatWarningsAsErrors` enabled and analyzer packages referenced in `Direct
 
 ## Controllers and typed results
 
-Put endpoints in controller files. `SharedHost` exposes no minimal API registration (`SharedHostExposesNoMinimalApiRegistration` in `Shared.Host.Test/Architecture/` fails if one is added), so a controller is the only way to add one. A controller is found by the name a new developer searches for, keeps routing, model binding, filters, and `[ApiController]` conventions together, and its declared return type is visible in metadata — which is what lets `ControllerActionsShouldOnlyReturnTypedResults` in `Shared.Host.Test/Architecture/` enforce the rule. A registration lambda in `Program.cs` hides the endpoint until you read the startup file, and once it returns more than one shape its response union collapses to `IResult`.
+Put endpoints in controller files. A controller is found by the name a new developer searches for, keeps routing, model binding, filters, and `[ApiController]` conventions together, and its declared return type is visible in metadata — which is what lets `ControllerActionsShouldOnlyReturnTypedResults` in `Shared.Host.Test/Architecture/` enforce the rule.
 
 A controller action should return a typed result rather than `IActionResult`, `IResult`, `object`, or `string`. For a single outcome that is the typed result itself (`Ok<T>`, `NotFound`, ...); when an action has several outcomes, use a [`Results<...>` type](https://learn.microsoft.com/en-us/aspnet/core/web-api/action-return-types?view=aspnetcore-10.0#resultstresult1-tresultn-type) to declare them all. The compiler then rejects any response the signature doesn't declare, and Swagger derives the documented responses from that same declaration.
 
