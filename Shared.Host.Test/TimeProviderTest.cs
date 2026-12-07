@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,10 +24,6 @@ public class TimeProviderTest
             services.AddSingleton<IHostLifetime, NoopHostLifetime>();
             services.AddSingleton<IServer, TestServer>();
         });
-
-        host.MapGet("/now", ([FromServices] TimeProvider clock) =>
-            TypedResults.Ok(clock.GetUtcNow())
-        );
 
         await host.StartAsync(cancellationToken);
 
@@ -50,10 +47,6 @@ public class TimeProviderTest
             );
         });
 
-        host.MapGet("/now", ([FromServices] TimeProvider clock) =>
-            TypedResults.Ok(clock.GetUtcNow())
-        );
-
         await host.StartAsync(cancellationToken);
 
         var response = await host.GetTestClient().GetStringAsync("/now", cancellationToken);
@@ -65,4 +58,11 @@ public class TimeProviderTest
     {
         public override DateTimeOffset GetUtcNow() => now;
     }
+}
+
+[ApiController]
+public class ClockTestController(TimeProvider clock) : ControllerBase
+{
+    [HttpGet("/now")]
+    public Ok<DateTimeOffset> Now() => TypedResults.Ok(clock.GetUtcNow());
 }

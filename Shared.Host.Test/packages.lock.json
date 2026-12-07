@@ -413,6 +413,12 @@
           "xunit.v3.runner.common": "[4.0.3]"
         }
       },
+      "example": {
+        "type": "Project",
+        "dependencies": {
+          "Shared.Host": "[1.0.0, )"
+        }
+      },
       "shared.domain": {
         "type": "Project",
         "dependencies": {

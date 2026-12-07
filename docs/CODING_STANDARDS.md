@@ -78,7 +78,7 @@ Testing is good; making violations impossible is better. Prefer the earliest cle
    - State *why* the rule exists (link docs/code that depend on it).
    - Collect and report *all* violations in one assertion; temporarily introduce a violation to verify the error names it.
    - Include *how to fix the violation* (or the reference type/doc to follow) in the failure message so humans and coding agents can self-correct on the first failing test run.
-   - Guard against vacuous passes: assert that every discovery query finds at least one known target.
+   - Don't let a rule pass on an empty query: make every discovery query fail when it finds nothing.
    - Graduate repeated mistakes: whenever a structural convention is missed more than once (in review or by an agent), turn it into an analyzer rule or architecture test instead of adding more prose.
 4. **Runtime guards:** Best for runtime-state or single-site rules. Check close to where facts are known; explain the invariant in a comment and error message. Include identifying context for *which* invariant broke, but never log secrets.
 

@@ -29,17 +29,19 @@ With `TreatWarningsAsErrors` enabled and analyzer packages referenced in `Direct
   ```
 - **Watch out for mutable state inside records.** Mutable state behind a shared reference makes a `record`'s generated `Equals` lie (see [RECORDS.md](./RECORDS.md)).
 - **Swagger publishes XML comments on public API**, so a `<summary>` becomes user-facing docs. `CS1591` is suppressed, so a missing summary doesn't fail the build; write one where it tells an API consumer something the name doesn't.
-- **Return expected failures as values, not exceptions:** `TypedResults`/`Results<...>` in controllers and endpoints, and a result type — a closed hierarchy, or `union` once targeting `net11.0` — for a domain operation with several expected outcomes. Exceptions are for bugs and unrecoverable states.
+- **Return expected failures as values, not exceptions:** `TypedResults`/`Results<...>` in controllers, and a result type — a closed hierarchy, or `union` once targeting `net11.0` — for a domain operation with several expected outcomes. Exceptions are for bugs and unrecoverable states.
 
 # ASP.NET Core
 
 ## Controllers and typed results
 
-A controller action should always return a [`Results<...>` type](https://learn.microsoft.com/en-us/aspnet/core/web-api/action-return-types?view=aspnetcore-10.0#resultstresult1-tresultn-type). `Results<T1, T2>` makes the compiler check that the method only returns what the signature declares, and Swagger derives the documented responses from that same declaration.
+Put endpoints in controller files. `SharedHost` exposes no minimal API registration (`SharedHostExposesNoMinimalApiRegistration` in `Shared.Host.Test/Architecture/` fails if one is added), so a controller is the only way to add one. A controller is found by the name a new developer searches for, keeps routing, model binding, filters, and `[ApiController]` conventions together, and its declared return type is visible in metadata — which is what lets `ControllerActionsShouldOnlyReturnTypedResults` in `Shared.Host.Test/Architecture/` enforce the rule. A registration lambda in `Program.cs` hides the endpoint until you read the startup file, and once it returns more than one shape its response union collapses to `IResult`.
 
-`IActionResult` carries no typing information, so the contract lives in `[ProducesResponseType]` attributes you have to remember to update whenever the endpoint changes. Forget once and the published contract is a lie to every consumer. `Results` removes that failure mode.
+A controller action should return a typed result rather than `IActionResult`, `IResult`, `object`, or `string`. For a single outcome that is the typed result itself (`Ok<T>`, `NotFound`, ...); when an action has several outcomes, use a [`Results<...>` type](https://learn.microsoft.com/en-us/aspnet/core/web-api/action-return-types?view=aspnetcore-10.0#resultstresult1-tresultn-type) to declare them all. The compiler then rejects any response the signature doesn't declare, and Swagger derives the documented responses from that same declaration.
 
-Two costs to keep in mind:
+`IActionResult` carries no typing information, so the contract lives in `[ProducesResponseType]` attributes you have to remember to update whenever the endpoint changes. Forget once and the published contract is a lie to every consumer. Typed results remove that failure mode.
+
+Two costs to keep in mind when using `Results<...>`:
 
 - `Results` don't compose well: a helper can't return a subset of the caller's declared results, so each endpoint maps its results 1:1.
 - `Results` only prevent *underfilling* — returning something you didn't declare. Nothing stops you declaring twenty result types and using one in the method.
@@ -278,7 +280,7 @@ Positional records work the same way, because their parameters become constructo
 ## Enforcing rules in .NET
 
 - **Database access:** Never inject `DbContext` or `DbSet` into endpoints or controllers — enforce this with an architecture test. Instead, expose a repository with an `IQueryable<T>` (`AsNoTracking`) for reads plus only the minimal add/upsert methods needed, steering updates and deletes toward `ExecuteUpdate`/`ExecuteDelete` rather than tracked entities (see [Repositories expose IQueryable](./PERSISTENCE.md#repositories-expose-iqueryable)). Still pair that with database constraints for writers outside the codebase and concurrent cross-row rules.
-- **Architecture tests:** Use reflection-based tests (collecting all violations and asserting `Assert.Empty(violations)`) for rules the compiler can't express across types — such as "every strongly typed ID has a private `Guid` constructor", "production types have no public setters or `init` accessors", "every parsed domain type declares a `JsonConverter`", or "every endpoint declares its authorization". Guard every reflection query with a test asserting that it discovers at least one known type.
+- **Architecture tests:** Use reflection-based tests (collecting all violations and asserting `Assert.Empty(violations)`) for rules the compiler can't express across types — such as "every strongly typed ID has a private `Guid` constructor", "production types have no public setters or `init` accessors", "every parsed domain type declares a `JsonConverter`", or "every endpoint declares its authorization". Make every reflection query fail when it matches nothing (the architecture tests wrap selectors in `ArchitectureQuery.Required`), so an empty query can't let its rule pass without checking anything.
 
 # Testing in .NET
 

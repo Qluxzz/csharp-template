@@ -8,6 +8,8 @@ Language-level C# conventions and footguns live in [docs/CSHARP.md](./docs/CSHAR
 
 [`Example`](Example/Example.csproj) is a minimal web app that references `Shared.Host`, so `dotnet run --project Example` gives you a running host to start from. It's the entry project, so [`appsettings.json`](Example/appsettings.json) lives there: configuration is read from the content root of the app that calls `SharedHostBuilder.Build`, never from a library.
 
+Endpoints are controllers: [`Example/Controllers/HelloController.cs`](Example/Controllers/HelloController.cs) is the reference shape, and `SharedHostBuilder.Build` already calls `AddControllers()` and `MapControllers()`, so a controller in the entry project is routed without extra registration. `SharedHost` deliberately exposes no minimal API registration, so the controller is the only way to add an endpoint.
+
 # Directory.Build.props
 
 This is the shared settings for all new projects, this ensures you don't have to setup anything when creating a new project in the solution, every warning and error and styling and linting should be inherited from this file to your project.

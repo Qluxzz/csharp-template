@@ -2,6 +2,8 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -26,11 +28,7 @@ public class ParsedTypeTest
                 // This is what .UseTestServer does
                 services.AddSingleton<IHostLifetime, NoopHostLifetime>();
                 services.AddSingleton<IServer, TestServer>();
-
-                services.AddEndpointsApiExplorer();
             });
-
-        host.MapGet("/users/{id}", (Auth0Id id) => TypedResults.Ok(new UserResponse(id)));
 
         await host.StartAsync(cancellationToken);
         return host;
@@ -138,4 +136,12 @@ public class ParsedTypeTest
     }
 
     public record UserResponse(Auth0Id Id);
+}
+
+[ApiController]
+public class ParsedTypeTestController : ControllerBase
+{
+    [HttpGet("/users/{id}")]
+    public Ok<ParsedTypeTest.UserResponse> Get([FromRoute] Auth0Id id) =>
+        TypedResults.Ok(new ParsedTypeTest.UserResponse(id));
 }

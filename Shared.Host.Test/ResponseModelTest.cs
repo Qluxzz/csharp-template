@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -23,11 +25,7 @@ public class ResponseModelTest
                 // This is what .UseTestServer does
                 services.AddSingleton<IHostLifetime, NoopHostLifetime>();
                 services.AddSingleton<IServer, TestServer>();
-
-                services.AddEndpointsApiExplorer();
             });
-
-        host.MapGet("/test", () => TypedResults.Ok(new TestWithNullableEnum(TestEnum.Baz)));
 
         await host.StartAsync(cancellationToken);
 
@@ -65,7 +63,7 @@ public class ResponseModelTest
         Assert.Equal(recordSchemaEnumSchema.Target, enumSchema);
     }
 
-    record TestWithNullableEnum(TestEnum? Nullable);
+    public record TestWithNullableEnum(TestEnum? Nullable);
 
     [Fact]
     public async Task EnumsShouldBeReturnedAsStrings()
@@ -78,15 +76,12 @@ public class ResponseModelTest
                 // This is what .UseTestServer does
                 services.AddSingleton<IHostLifetime, NoopHostLifetime>();
                 services.AddSingleton<IServer, TestServer>();
-
-                services.AddEndpointsApiExplorer();
             });
-
-        host.MapGet("/test", () => TypedResults.Ok(new TestWithEnum(TestEnum.Bar)));
 
         await host.StartAsync(cancellationToken);
 
-        var response = await host.GetTestClient().GetStringAsync("/test", cancellationToken);
+        var response = await host.GetTestClient()
+            .GetStringAsync("/response/enum-bar", cancellationToken);
 
         Assert.Contains(@"{""testEnum"":""bar""}", response);
     }
@@ -102,11 +97,7 @@ public class ResponseModelTest
                 // This is what .UseTestServer does
                 services.AddSingleton<IHostLifetime, NoopHostLifetime>();
                 services.AddSingleton<IServer, TestServer>();
-
-                services.AddEndpointsApiExplorer();
             });
-
-        host.MapGet("/test", () => TypedResults.Ok(new TestWithEnum(TestEnum.Baz)));
 
         await host.StartAsync(cancellationToken);
 
@@ -149,4 +140,20 @@ public class ResponseModelTest
     }
 
     public record TestWithEnum(TestEnum TestEnum);
+}
+
+[ApiController]
+public class ResponseModelTestController : ControllerBase
+{
+    [HttpGet("/response/nullable-enum")]
+    public Ok<ResponseModelTest.TestWithNullableEnum> NullableEnum() =>
+        TypedResults.Ok(new ResponseModelTest.TestWithNullableEnum(ResponseModelTest.TestEnum.Baz));
+
+    [HttpGet("/response/enum-bar")]
+    public Ok<ResponseModelTest.TestWithEnum> EnumBar() =>
+        TypedResults.Ok(new ResponseModelTest.TestWithEnum(ResponseModelTest.TestEnum.Bar));
+
+    [HttpGet("/response/enum-baz")]
+    public Ok<ResponseModelTest.TestWithEnum> EnumBaz() =>
+        TypedResults.Ok(new ResponseModelTest.TestWithEnum(ResponseModelTest.TestEnum.Baz));
 }

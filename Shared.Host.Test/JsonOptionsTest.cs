@@ -3,6 +3,8 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,8 +29,9 @@ public class JsonOptionsTest
         };
 
     /// <summary>
-    /// MVC, minimal APIs and SignalR each have their own JsonSerializerOptions,
-    /// all of them must get the defaults regardless of which features are enabled.
+    /// MVC, typed results (which read Microsoft.AspNetCore.Http.Json's options) and SignalR
+    /// each have their own JsonSerializerOptions, all of them must get the defaults regardless
+    /// of which features are enabled.
     /// </summary>
     [Theory]
     [MemberData(nameof(Configurations))]
@@ -89,8 +92,6 @@ public class JsonOptionsTest
             services.AddSingleton<IHostLifetime, NoopHostLifetime>();
             services.AddSingleton<IServer, TestServer>();
         });
-
-        host.MapGet("/cats", () => TypedResults.Ok(new List<Cat> { new(9) }));
 
         await host.StartAsync(cancellationToken);
 
@@ -194,4 +195,12 @@ public class JsonOptionsTest
     {
         public ScopedDependency Dependency { get; } = dependency;
     }
+}
+
+[ApiController]
+public class CatsTestController : ControllerBase
+{
+    [HttpGet("/cats")]
+    public Ok<List<JsonOptionsTest.Cat>> Get() =>
+        TypedResults.Ok(new List<JsonOptionsTest.Cat> { new(9) });
 }

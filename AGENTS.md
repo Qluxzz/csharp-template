@@ -22,7 +22,7 @@ dotnet build                             # compiles every project, including Exa
 dotnet test                              # builds and runs all tests
 ```
 
-`dotnet test` builds the test projects and fails on any analyzer warning, but it doesn't compile projects outside their graph such as `Example`, so run `dotnet build` as well.
+`dotnet test` builds the test projects and fails on any analyzer warning. `Shared.Host.Test` references `Example` (the architecture test inspects its controller), so `Example` is in the test graph; `dotnet build` still compiles the whole solution.
 
 **Lock files.** `Directory.Build.props` sets both `RestorePackagesWithLockFile` and `RestoreLockedMode`. Adding a package or bumping a version makes restore fail until the lock file is regenerated:
 
@@ -46,12 +46,14 @@ Packages are centrally versioned in `Directory.Packages.props`. Never put a `Ver
 # Repo map & reference implementations
 
 - **Tests:** Extend `Shared.Host.Test` alongside any change, including the failure cases your change introduces.
-- **Architecture tests:** `Shared.Host.Test/ArchitectureTest.cs` enforces:
+- **Endpoints:** Put them in controller files in the entry project; `Example/Controllers/HelloController.cs` is the reference shape. `SharedHostBuilder.Build` already calls `AddControllers()`/`MapControllers()`, and `SharedHost` exposes no minimal API registration, so controllers are the only way to add an endpoint.
+- **Architecture tests:** `Shared.Host.Test/Architecture/` holds one file per rule, named after the rule it enforces. Each rule keeps its reflection selector next to the test, `ArchitectureAssemblies.cs` only locates the assemblies they inspect, and `ArchitectureQuery.Required` throws when a selector matches nothing so a rule can't pass without checking anything. It enforces:
   - `ProductionTypesHaveNoPublicSetters` across `Shared.Domain` and `Shared.Host`
   - `DomainTypesHaveNoPublicInitAccessors` across `Shared.Domain` (host/API DTOs may use positional records / `init`)
   - `ParsedDomainTypesDeclareAJsonConverter` across `Shared.Domain`
   - `StronglyTypedIdsCanBeMappedByTheEntityFrameworkValueConverter` across `Shared.Domain`
-  - `ReflectionFindsTheTypesTheRulesAreCheckedAgainst` (extend this whenever a new reflection query is added)
+  - `SharedHostExposesNoMinimalApiRegistration` across `Shared.Host` (no public member takes a handler delegate or exposes the `WebApplication`, so controllers remain the only endpoint shape)
+  - `ControllerActionsShouldOnlyReturnTypedResults` across `Example` (each action's declared return type must be a typed `Microsoft.AspNetCore.Http.HttpResults` type, using `Results<...>` for several outcomes)
 - **Parsed types & Swagger schema:** Read the "Parse, don't validate: custom parsed types" section of [docs/CSHARP.md](./docs/CSHARP.md#parse-dont-validate-custom-parsed-types) and copy the shape of `Shared.Domain/Auth0Id.cs` (rather than reinventing it). `JwtAudience` in `Shared.Host` is an example of a host-internal parsed type that does not need a `JsonConverter`. For Swagger and JSON verification, see `MapType<Auth0Id>` and `Auth0IdParameterFilter` in `Shared.Host/Swagger/`, `DefaultOptions` in `Shared.Host/HostBuilder.cs`, `Shared.Host.Test/ResponseModelTest.cs`, `IsDocumentedAsAStringInSwagger` in `Shared.Host.Test/ParsedTypeTest.cs`, and `SerializesAndDeserializesAsPrefixedString` in `Shared.Host.Test/TypedIdTest.cs`.
 - **Time:** The host registers `TimeProvider.System` once in `Shared.Host/HostBuilder.cs`. Tests override it via `customServices` — see `Shared.Host.Test/TimeProviderTest.cs`.
 - **Analyzers:** `VSTHRD110` has one legitimate fire-and-forget pragma in `SharedHost.Dispose` (`Shared.Host/HostBuilder.cs`). Primary-constructor wrapping example: `SharedHost(WebApplication webApplication)`.

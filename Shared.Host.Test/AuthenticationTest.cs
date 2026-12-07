@@ -2,6 +2,9 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -22,19 +25,16 @@ public class AuthenticationTest
             // This is what .UseTestServer does
             services.AddSingleton<IHostLifetime, NoopHostLifetime>();
             services.AddSingleton<IServer, TestServer>();
-
-            services.AddEndpointsApiExplorer();
         });
-
-        var response = "You should see this without passing a bearer token!";
-
-        host.MapGet("/", () => response);
 
         await host.StartAsync(cancellationToken);
 
-        var test = await host.GetTestClient().GetAsync("/", cancellationToken);
+        var test = await host.GetTestClient().GetAsync("/anonymous", cancellationToken);
         Assert.Equal(System.Net.HttpStatusCode.OK, test.StatusCode);
-        Assert.Equal(response, await test.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(
+            AuthenticationTestController.AnonymousResponse,
+            await test.Content.ReadAsStringAsync(cancellationToken)
+        );
     }
 
     [Fact]
@@ -50,26 +50,23 @@ public class AuthenticationTest
                 // This is what .UseTestServer does
                 services.AddSingleton<IHostLifetime, NoopHostLifetime>();
                 services.AddSingleton<IServer, TestServer>();
-
-                services.AddEndpointsApiExplorer();
             });
-
-        var response = "You should not see this without passing a bearer token!";
-
-        host.MapGet("/test", () => response);
 
         await host.StartAsync(cancellationToken);
 
         var testClient = host.GetTestClient();
 
-        var test = await testClient.GetAsync("/test", cancellationToken);
+        var test = await testClient.GetAsync("/auth", cancellationToken);
         Assert.Equal(System.Net.HttpStatusCode.Unauthorized, test.StatusCode);
 
         testClient.DefaultRequestHeaders.Authorization =
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-        test = await testClient.GetAsync("/test", cancellationToken);
+        test = await testClient.GetAsync("/auth", cancellationToken);
         Assert.Equal(System.Net.HttpStatusCode.OK, test.StatusCode);
-        Assert.Equal(response, await test.Content.ReadAsStringAsync(cancellationToken));
+        Assert.Equal(
+            AuthenticationTestController.AuthenticatedResponse,
+            await test.Content.ReadAsStringAsync(cancellationToken)
+        );
     }
 
     [Theory]
@@ -126,4 +123,21 @@ public class AuthenticationTest
 
         return (key, new JwtSecurityTokenHandler().WriteToken(token));
     }
+}
+
+// A fixture controller, not a nested type: MVC's controller discovery only picks up top-level
+// public classes, and controllers are the only way to register an endpoint in this host.
+[ApiController]
+public class AuthenticationTestController : ControllerBase
+{
+    internal const string AnonymousResponse = "You should see this without passing a bearer token!";
+
+    internal const string AuthenticatedResponse =
+        "You should not see this without passing a bearer token!";
+
+    [HttpGet("/anonymous")]
+    public ContentHttpResult Anonymous() => TypedResults.Text(AnonymousResponse);
+
+    [HttpGet("/auth")]
+    public ContentHttpResult Authenticated() => TypedResults.Text(AuthenticatedResponse);
 }

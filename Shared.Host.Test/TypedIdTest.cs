@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -34,7 +36,6 @@ public class TypedIdTest
     public async Task IsReturnedAsAnUnwrappedStringOverHttp()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var id = ExampleId.New();
         var host = new SharedHostBuilder()
             .WithSwagger()
             .Build(_noArgs, (_, services) =>
@@ -42,17 +43,20 @@ public class TypedIdTest
                 // This is what .UseTestServer does
                 services.AddSingleton<IHostLifetime, NoopHostLifetime>();
                 services.AddSingleton<IServer, TestServer>();
-
-                services.AddEndpointsApiExplorer();
             });
-
-        host.MapGet("/example", () => TypedResults.Ok(new ExampleResponse(id)));
 
         await host.StartAsync(cancellationToken);
 
         var response = await host.GetTestClient().GetStringAsync("/example", cancellationToken);
 
-        Assert.Equal($$"""{"id":"example_{{(Guid)id}}"}""", response);
+        using var document = JsonDocument.Parse(response);
+        var id = ExampleId.Parse(
+            document.RootElement.GetProperty("id").GetString()
+                ?? throw new JsonException("The example response had no id."),
+            null
+        );
+
+        Assert.Equal($$"""{"id":"{{id}}"}""", response);
     }
 
     [Fact]
@@ -66,11 +70,7 @@ public class TypedIdTest
                 // This is what .UseTestServer does
                 services.AddSingleton<IHostLifetime, NoopHostLifetime>();
                 services.AddSingleton<IServer, TestServer>();
-
-                services.AddEndpointsApiExplorer();
             });
-
-        host.MapGet("/example", () => TypedResults.Ok(new ExampleResponse(ExampleId.New())));
 
         await host.StartAsync(cancellationToken);
 
@@ -100,5 +100,13 @@ public class TypedIdTest
         Assert.Equal("example_uuid", idSchema.Format);
     }
 
-    record ExampleResponse(ExampleId Id);
+    public record ExampleResponse(ExampleId Id);
+}
+
+[ApiController]
+public class TypedIdTestController : ControllerBase
+{
+    [HttpGet("/example")]
+    public Ok<TypedIdTest.ExampleResponse> Get() =>
+        TypedResults.Ok(new TypedIdTest.ExampleResponse(ExampleId.New()));
 }

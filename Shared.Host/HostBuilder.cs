@@ -93,8 +93,9 @@ public class SharedHostBuilder
             options.ValidateOnBuild = true;
         });
 
-        // MVC, minimal APIs and SignalR each own a separate JsonSerializerOptions,
-        // configuring only one silently leaves the others on the framework defaults.
+        // MVC, typed results (which read Microsoft.AspNetCore.Http.Json's options) and SignalR
+        // each own a separate JsonSerializerOptions, configuring only one silently leaves the
+        // others on the framework defaults.
         // The MVC one is also what Swashbuckle reads when generating the schema
         // https://github.com/domaindrivendev/Swashbuckle.AspNetCore/issues/2293
         builder
@@ -306,9 +307,6 @@ public class SharedHost(WebApplication webApplication) : IHost
 
     public Task StopAsync(CancellationToken cancellationToken) =>
         _webApplication.StopAsync(cancellationToken);
-
-    public RouteHandlerBuilder MapGet(string pattern, Delegate handler) =>
-        _webApplication.MapGet(pattern, handler);
 
     public HubEndpointConventionBuilder MapHub<T>(string pattern)
         where T : Hub => _webApplication.MapHub<T>(pattern);
