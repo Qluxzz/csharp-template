@@ -52,15 +52,17 @@ Packages are centrally versioned in `Directory.Packages.props`. Never put a `Ver
   - `ParsedDomainTypesDeclareAJsonConverter` across `Shared.Domain`
   - `StronglyTypedIdsCanBeMappedByTheEntityFrameworkValueConverter` across `Shared.Domain`
   - `ReflectionFindsTheTypesTheRulesAreCheckedAgainst` (extend this whenever a new reflection query is added)
-- **Parsed types & Swagger schema:** Read the "Custom parsed types" section of [README.md](./README.md) and copy the shape of `Shared.Domain/Auth0Id.cs` (rather than reinventing it). `JwtAudience` in `Shared.Host` is an example of a host-internal parsed type that does not need a `JsonConverter`. For Swagger and JSON verification, see `MapType<Auth0Id>` and `Auth0IdParameterFilter` in `Shared.Host/Swagger/`, `DefaultOptions` in `Shared.Host/HostBuilder.cs`, `Shared.Host.Test/ResponseModelTest.cs`, `IsDocumentedAsAStringInSwagger` in `Shared.Host.Test/ParsedTypeTest.cs`, and `SerializesAndDeserializesAsPrefixedString` in `Shared.Host.Test/TypedIdTest.cs`.
+- **Parsed types & Swagger schema:** Read the "Parse, don't validate: custom parsed types" section of [docs/CSHARP.md](./docs/CSHARP.md#parse-dont-validate-custom-parsed-types) and copy the shape of `Shared.Domain/Auth0Id.cs` (rather than reinventing it). `JwtAudience` in `Shared.Host` is an example of a host-internal parsed type that does not need a `JsonConverter`. For Swagger and JSON verification, see `MapType<Auth0Id>` and `Auth0IdParameterFilter` in `Shared.Host/Swagger/`, `DefaultOptions` in `Shared.Host/HostBuilder.cs`, `Shared.Host.Test/ResponseModelTest.cs`, `IsDocumentedAsAStringInSwagger` in `Shared.Host.Test/ParsedTypeTest.cs`, and `SerializesAndDeserializesAsPrefixedString` in `Shared.Host.Test/TypedIdTest.cs`.
 - **Time:** The host registers `TimeProvider.System` once in `Shared.Host/HostBuilder.cs`. Tests override it via `customServices` — see `Shared.Host.Test/TimeProviderTest.cs`.
 - **Analyzers:** `VSTHRD110` has one legitimate fire-and-forget pragma in `SharedHost.Dispose` (`Shared.Host/HostBuilder.cs`). Primary-constructor wrapping example: `SharedHost(WebApplication webApplication)`.
-- **Unreachable null guard reference:** See the `.SingleOrDefault()` pattern in [README.md](./README.md).
+- **Unreachable null guard reference:** See the `.SingleOrDefault()` pattern in [docs/CSHARP.md](./docs/CSHARP.md#single-and-first-considered-harmful).
 
 # Where the rest of the house style lives
 
-[README.md](./README.md) is written to serve humans and agents alike — prefer extending it over duplicating it here.
+[README.md](./README.md) covers what the template ships; the portable C# rules live in [docs/CSHARP.md](./docs/CSHARP.md). Prefer extending one of those over duplicating guidance here.
 
-- [README.md](./README.md) — controllers and `TypedResults`, error handling middleware, enum parsing footguns, public setters, `.Single`/`.First`, `JsonSerializer.Deserialize` nullability, custom parsed types, Entity Framework naming, the `IQueryable` repository pattern.
+- [docs/CSHARP.md](./docs/CSHARP.md) — C#/.NET conventions, ASP.NET Core patterns, language footguns, and testing practices.
+- [docs/PERSISTENCE.md](./docs/PERSISTENCE.md) — schema invariants, write-path privileges, EF Core mapping and query patterns, and persistence testing.
+- [README.md](./README.md) — the `Example` host and configuration content root, `Directory.Build.props`/`Directory.Packages.props`, CSharpier, the pipeline, the analyzer set, Entity Framework, and storing strongly typed IDs.
 - [docs/RECORDS.md](./docs/RECORDS.md) — record equality and the reference-equality trap.
 - [Directory.Build.props](./Directory.Build.props) / [BannedSymbols.txt](./BannedSymbols.txt) / [.editorconfig](./.editorconfig) — the enforced configuration. Read these rather than guessing at the rules.

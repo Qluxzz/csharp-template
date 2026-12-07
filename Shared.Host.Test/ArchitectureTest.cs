@@ -8,7 +8,7 @@ namespace Shared.Host.Test;
 
 /// <summary>
 /// Architecture tests enforce rules about the shape of the code that the compiler can't, by
-/// inspecting the compiled types with reflection. Each one turns a convention from README.md
+/// inspecting the compiled types with reflection. Each one turns a convention from docs/CSHARP.md
 /// into a failing test, so a new type that breaks it is caught in CI instead of in review.
 /// </summary>
 public class ArchitectureTest
@@ -75,8 +75,8 @@ public class ArchitectureTest
         // IParsable<T> covers route and query binding, but System.Text.Json ignores it: without a
         // converter, a parsed type is written to a response body as {} with no error, and a
         // request body carrying the string is rejected. A type that is only a route value today
-        // can end up in a body later, so every parsed domain type needs one. See "Custom parsed
-        // types" in README.md.
+        // can end up in a body later, so every parsed domain type needs one. See "Parse, don't
+        // validate: custom parsed types" in docs/CSHARP.md.
         var violations = ParsedTypes()
             .Where(t => t.GetCustomAttribute<JsonConverterAttribute>() is null)
             .Select(t => t.FullName);
@@ -87,7 +87,7 @@ public class ArchitectureTest
     [Fact]
     public void ProductionTypesHaveNoPublicSetters()
     {
-        // See "Public Setters considered harmful" in README.md. Public mutable setters break
+        // See "Public Setters considered harmful" in docs/CSHARP.md. Public mutable setters break
         // immutability and record value equality across both domain and host types. Replace with
         // get-only properties (in Shared.Domain) or init/positional records (for host DTOs).
         var violations = ProductionTypes()
@@ -105,7 +105,7 @@ public class ArchitectureTest
     [Fact]
     public void DomainTypesHaveNoPublicInitAccessors()
     {
-        // See "Public Setters considered harmful" in README.md. A positional record generates
+        // See "Public Setters considered harmful" in docs/CSHARP.md. A positional record generates
         // public `init` accessors, letting `with { ... }` make a changed copy that skips the
         // constructor and its invariants. Keep domain types get-only with explicit constructors;
         // positional records / `init` accessors are allowed for host/API DTOs.

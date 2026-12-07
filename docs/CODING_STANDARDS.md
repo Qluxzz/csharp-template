@@ -37,13 +37,9 @@ For any type, function, or endpoint, ask *what must a caller remember, and what 
 Redesign abstractions that require reading docs/implementation to avoid silent mistakes — especially primitive obsession, piecemeal validation ("shotgun parsing"), and flag arguments.
 
 - **Accept only domain-valid values.** Ask whether every primitive value is valid: strings allow `""`, whitespace, 1 MB blobs, control chars, and *Moby Dick*; integers allow `0`, negatives, and max int; raw UUIDs allow another entity's ID. Wrap formats, ranges, and identities in parsed domain types when misuse is costly. Use a local guard when a value is checked and consumed in one place.
-- **Model valid combinations as closed union cases.** Replace mutually dependent nullable fields, status-dependent fields, or discriminator flags with a closed sum type / discriminated union where invalid states cannot be constructed:
+- **Model valid combinations as closed union cases.** Replace mutually dependent nullable fields, status-dependent fields, or discriminator flags with a closed sum type / discriminated union where invalid states cannot be constructed. The example below makes "neither an email nor an address" impossible, because no case represents it:
 
   ```text
-  // Bad: nothing prevents both email and address from being absent.
-  Contact { name: string, email: Email | null, address: PostalAddress | null }
-
-  // Good: only valid combinations exist.
   ContactInfo = EmailOnly(Email) | PostOnly(PostalAddress) | EmailAndPost(Email, PostalAddress)
   Contact { name: string, contactInfo: ContactInfo }
   ```
