@@ -10,6 +10,8 @@ Follow these guides alongside the repo-specific notes below:
 
 When sources disagree, enforced configuration ([Directory.Build.props](./Directory.Build.props), [BannedSymbols.txt](./BannedSymbols.txt)) wins for anything that fails the build.
 
+Apply the guides to the code you write or change. Code you move, extract, or expose to new callers counts as code you write. That includes making an internal type part of a package, a client library, or another project's API. Apply the guides to that code in full, even if you didn't change a line of it.
+
 # Commands
 
 CSharpier is a local tool (`.config/dotnet-tools.json`), not a command on `PATH`. Run `dotnet tool restore` once per clone. To fix formatting in place, run `dotnet tool run csharpier format .`.
