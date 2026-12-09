@@ -65,8 +65,9 @@ Redesign abstractions that require reading docs/implementation to avoid silent m
 
 # Comments
 
-- **Explain only the *why* code cannot express** — protocol/library constraints, domain rules, deliberate trade-offs, or invariants the types can't carry. Never restate the code. Always explain *why* an "impossible" branch cannot happen instead of leaving a bare throw/panic. If the same comment repeats across types, turn it into a rule or test.
-- **Never narrate changes in source code.** "Before/after" rationale belongs in commits and PRs.
+- **Explain only the *why* code cannot express** — protocol/library constraints, domain rules, deliberate trade-offs, or invariants the types can't carry. Never restate the code. Doc comments (`///`, `/** ... */`) follow the same rule: don't summarize fields, parameters, return values, types, defaults, or behavior already apparent from their declarations and signatures.
+- **Put conditions and qualifications first.** When documenting conditional behavior, state the condition before its consequence. Prefer short, direct sentences over descriptions that defer important context until the end.
+- **Never narrate changes in source code.** "Before/after" rationale belongs in commits and PRs. Always explain *why* an "impossible" branch cannot happen instead of leaving a bare throw/panic. If the same comment repeats across types, turn it into a rule or test.
 
 # Enforcing the rules
 
