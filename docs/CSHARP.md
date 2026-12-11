@@ -37,7 +37,7 @@ With `TreatWarningsAsErrors` enabled and analyzer packages referenced in `Direct
 
 Put endpoints in controller files. A controller is found by the name a new developer searches for, keeps routing, model binding, filters, and `[ApiController]` conventions together, and its declared return type is visible in metadata — which is what lets `ControllerActionsShouldOnlyReturnTypedResults` in `Shared.Host.Test/Architecture/` enforce the rule.
 
-A controller action should return a typed result rather than `IActionResult`, `IResult`, `object`, or `string`. For a single outcome that is the typed result itself (`Ok<T>`, `NotFound`, ...); when an action has several outcomes, use a [`Results<...>` type](https://learn.microsoft.com/en-us/aspnet/core/web-api/action-return-types?view=aspnetcore-10.0#resultstresult1-tresultn-type) to declare them all. The compiler then rejects any response the signature doesn't declare, and Swagger derives the documented responses from that same declaration.
+A controller action should return a typed result rather than `IActionResult`, `IResult`, `object`, or `string`. For a single outcome that is the typed result itself (`Ok<T>`, `NotFound`, ...); when an action has several outcomes, use a [`Results<...>` type](https://learn.microsoft.com/en-us/aspnet/core/web-api/action-return-types?view=aspnetcore-11.0#resultstresult1-tresultn-type) to declare them all. The compiler then rejects any response the signature doesn't declare, and Swagger derives the documented responses from that same declaration.
 
 `IActionResult` carries no typing information, so the contract lives in `[ProducesResponseType]` attributes you have to remember to update whenever the endpoint changes. Forget once and the published contract is a lie to every consumer. Typed results remove that failure mode.
 
@@ -50,7 +50,7 @@ Two costs to keep in mind when using `Results<...>`:
 
 Don't wrap an action in a `try`/`catch` that logs and returns a bare `500`. Obfuscating the error avoids leaking implementation details, but it does so unconditionally: the same `500` applies locally and in shared dev environments, so whoever hits it has to ask a backend developer to read the logs.
 
-Obfuscate only where it belongs — in production. A [custom exception handler](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling?view=aspnetcore-10.0#exception-handler-lambda) registered for non-development environments does that once, and the action only describes its real outcomes:
+Obfuscate only where it belongs — in production. A [custom exception handler](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling?view=aspnetcore-11.0#exception-handler-lambda) registered for non-development environments does that once, and the action only describes its real outcomes:
 
 ```csharp
 public async Task<Ok<MyResult>> MyEndpoint()

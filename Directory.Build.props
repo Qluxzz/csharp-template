@@ -14,7 +14,7 @@
       regenerated every time you do `dotnet build`, since that does an implicit `dotnet restore`
     -->
     <RestoreLockedMode>true</RestoreLockedMode>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <LangVersion>default</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

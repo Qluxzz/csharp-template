@@ -41,7 +41,7 @@ dotnet outdated -u --no-restore          # bump versions without the implicit re
 dotnet restore --force-evaluate          # then regenerate the committed lock files
 ```
 
-`--no-restore` also skips dotnet-outdated's restore preview, so it applies a major version that conflicts with another package without complaint — Swashbuckle 11 needing `Microsoft.OpenApi` 3.x while `Microsoft.AspNetCore.OpenApi` 10 pins `< 3.0.0` is the current example, which is why Swashbuckle is pinned to 10.x in `Directory.Packages.props`. Review the report and run the full `dotnet test` afterwards. A failed upgrade can leave half-written lock files, which surface as `NU1101` rather than the underlying version conflict; fixing the versions and re-running `dotnet restore --force-evaluate` clears that (delete the lock files if it does not).
+`--no-restore` also skips dotnet-outdated's restore preview, so it applies a major version that conflicts with another package without complaint. Review the report and run the full `dotnet test` afterwards. A failed upgrade can leave half-written lock files, which surface as `NU1101` rather than the underlying version conflict; fixing the versions and re-running `dotnet restore --force-evaluate` clears that (delete the lock files if it does not).
 
 Packages are centrally versioned in `Directory.Packages.props`. Never put a `Version=` on a `PackageReference`.
 
