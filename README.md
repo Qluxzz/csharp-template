@@ -18,6 +18,8 @@ This is the shared settings for all new projects, this ensures you don't have to
 
 This project uses centralized package management so all packages used and their versions are defined in this one file. Since we treat warnings as errors if multiple packages had different versions and you have a project dependency you will get an error when it's trying to resolve the package version since they differ. This solves it and simplifies the package version handling by just using a single version for that package in all of your projects.
 
+Central transitive pinning also applies these versions to transitive dependencies. Add a `PackageVersion` here to update a transitive package without adding a direct reference to each project. NuGet rejects a centrally pinned version lower than a dependency requires; update the central version to resolve the conflict. Regenerate the lock files with `dotnet restore --force-evaluate` after changing package versions or pinning settings.
+
 # Formatting
 
 [CSharpier](https://csharpier.com/) is an opinionated code formatter, think Prettier for JavaScript/TypeScript but for C#. The reasoning behind using CSharpier is the same with using Prettier, I don't care about the formatting as long as everyone formats their code the same way and I want it to be automatically formatted. This helps out tremendously in code reviews where you can see clearly what has changed instead of someone adding a line break somewhere.
