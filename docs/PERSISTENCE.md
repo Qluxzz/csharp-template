@@ -4,7 +4,7 @@
 
 The **type system** and the **database schema** are peers, not a ranking. The type system constrains values in code at compile time; the schema constrains data at rest across every writer. Neither covers the other's ground, so a persisted fact usually wants both.
 
-- **Code-level guards aren't enough on their own.** Keeping raw table access private, returning validated types from a repository, and adding an architecture test to keep raw access unreachable gives you validation on read as well as write — which a constraint cannot. What code cannot cover:
+- **Code-level guards aren't enough on their own.** Constructing validated domain types checks stored values on read. Application code alone cannot cover:
   - **Writers outside the codebase:** migrations, scripts, other services, DBAs.
   - **Concurrent cross-row races:** two requests passing the same application-level check at once and both writing.
   - **Unbounded collections:** validating a cross-row rule in memory requires loading the set, which works for a bounded aggregate but not a large table.
@@ -26,11 +26,37 @@ EF Core creates tables, columns, and indexes in Pascal Case by default. PostgreS
 
 Use [EFCore.NamingConventions](https://github.com/efcore/EFCore.NamingConventions) to generate snake_case identifiers instead. Libraries such as ASP.NET Identity can override the convention inside `OnModelCreating` ([issue](https://github.com/efcore/EFCore.NamingConventions/issues/2)), so verify the generated migration rather than assuming the setting applied everywhere.
 
+## No tracking by default
+
+In EF Core 9+, `ConfigureDbContext<TContext>` targets one context type. To cover all types in the application's DI container, use an open generic [options configuration](https://learn.microsoft.com/en-us/dotnet/api/microsoft.entityframeworkcore.infrastructure.idbcontextoptionsconfiguration-1):
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+
+internal sealed class NoTrackingByDefault<TContext> : IDbContextOptionsConfiguration<TContext>
+    where TContext : DbContext
+{
+    public void Configure(IServiceProvider serviceProvider, DbContextOptionsBuilder optionsBuilder) =>
+        optionsBuilder.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
+}
+```
+
+Register it once before `AddDbContext`, `AddDbContextFactory` or their pooled equivalents:
+
+```csharp
+services.AddSingleton(typeof(IDbContextOptionsConfiguration<>), typeof(NoTrackingByDefault<>));
+```
+
+New context types inherit the default automatically. Manually built options bypass it, and later configuration can override it.
+
+Ordinary reads leave entities detached, so `SaveChangesAsync` ignores incidental edits. Opt in with `.AsTracking()` on the specific query whose results you'll modify and save through the same context.
+
 ## Repositories expose IQueryable
 
 A repository with a method per question — `GetById`, `GetByUser`, `GetActiveByUserPaged` — adds a method to the interface, the implementation, and every fake whenever a new need appears. Pushed far enough, callers avoid that by composing existing methods, so what should be one query becomes several and pagination is unwound and rebuilt in memory.
 
-Expose one `IQueryable<T>` for reads plus a single bulk add and a single bulk update:
+Keep `DbContext` and `DbSet` out of controllers. In a separate persistence assembly, keep the context and repository implementation `internal`. Expose a repository contract with one `IQueryable<T>` for reads plus a single bulk add and a single bulk update:
 
 ```csharp
 public interface IRepository<T>
@@ -43,10 +69,10 @@ public interface IRepository<T>
     Task Update(IReadOnlyCollection<T> entities, CancellationToken cancellationToken);
 }
 
-public class Repository<T>(AppDbContext db) : IRepository<T>
+internal sealed class Repository<T>(AppDbContext db) : IRepository<T>
     where T : class
 {
-    public IQueryable<T> Query => db.Set<T>().AsNoTracking();
+    public IQueryable<T> Query => db.Set<T>();
 
     public async Task Add(IReadOnlyCollection<T> entities, CancellationToken cancellationToken)
     {
@@ -70,7 +96,7 @@ A single entity is `Add([order], ct)` or `Update([order.Ship()], ct)`. `Ship` bu
 public Order Ship() => new(Id, UserId, OrderStatus.Shipped, CreatedAt, Total);
 ```
 
-Reads are `AsNoTracking` and the change tracker is cleared after every save, so nothing stays tracked between calls. That is what lets `Update` work with [immutable records](./CSHARP.md#public-setters-considered-harmful): read an entity, build the changed copy, and hand it to `Update`, without EF complaining that an instance with the same key is already tracked.
+With [no tracking by default](#no-tracking-by-default), the original [immutable record](./CSHARP.md#public-setters-considered-harmful) stays detached, so `UpdateRange` can attach the changed copy with the same key. `AddRange` and `UpdateRange` explicitly track their inputs. Keep other tracked work out of these calls: `SaveChangesAsync` saves all pending changes on the context and `Clear()` detaches every entry.
 
 EF Core doesn't map `get`-only properties by convention, so map each one in `OnModelCreating`; EF then reads rows through the constructor, matching its parameters to properties by name. A property you forget to map fails when the model is built, with "No suitable constructor was found":
 
@@ -85,7 +111,7 @@ modelBuilder.Entity<Order>(builder =>
 });
 ```
 
-Write each query where it's needed — in the controller, or in a service when there's business logic — and it becomes exactly one SQL statement with filtering, ordering, paging, and projection done in the database:
+Compose queries where they're needed, keeping filtering, ordering, paging and projection in the database. Here `ToListAsync` fetches the page and `CountAsync` issues a second query for the total. Concurrent writes can change the result between those queries:
 
 ```csharp
 public async Task<Ok<Page<OrderSummary>>> GetOrders(
@@ -109,7 +135,7 @@ public async Task<Ok<Page<OrderSummary>>> GetOrders(
 
 The trade-offs, so you go in with your eyes open:
 
-- Faking the repository is easy — [MockQueryable](https://github.com/ramantsitou/MockQueryable) turns a list into an async-capable `IQueryable` — but a fake runs the query as LINQ to objects, so it won't catch a query EF can't translate to SQL or where SQL semantics differ from C# (collation, null comparisons). Test through the endpoint against a real database instead (see [Testing persistence](#testing-persistence)).
+- `ExecuteUpdate` and `ExecuteDelete` write directly to the database in either tracking mode, bypassing domain methods and `SaveChanges`. Enforce write restrictions with [database privileges](#privileges-for-write-path-immutability) and [test against the real engine](#testing-persistence).
 - Every `Add`/`Update` is its own `SaveChanges` and its own transaction. That's why both take a collection, but writing different entity types atomically needs an explicit transaction around the calls.
 - `Update` writes every column, even unchanged ones. If the database only grants `UPDATE` on some columns, so that a column like `system_id` can't change after insert, every update of that entity fails with "permission denied". Leave the fixed column out with `builder.Property(e => e.SystemId).Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Throw)`. Despite the name, this doesn't throw on this path: a copy with a different `SystemId` is saved without it, silently. It also doesn't apply to `ExecuteUpdate`. So it only keeps EF from tripping the privilege; the privilege is what enforces the rule (see [Privileges for write-path immutability](#privileges-for-write-path-immutability)).
 

@@ -58,7 +58,7 @@ Packages are centrally versioned in `Directory.Packages.props`. Never put a `Ver
 - **Parsed types & Swagger schema:** Read the "Parse, don't validate: custom parsed types" section of [docs/CSHARP.md](./docs/CSHARP.md#parse-dont-validate-custom-parsed-types) and copy the shape of `Shared.Domain/Auth0Id.cs` (rather than reinventing it). `JwtAudience` in `Shared.Host` is an example of a host-internal parsed type that does not need a `JsonConverter`. For Swagger and JSON verification, see `MapType<Auth0Id>` and `Auth0IdParameterFilter` in `Shared.Host/Swagger/`, `DefaultOptions` in `Shared.Host/HostBuilder.cs`, `Shared.Host.Test/ResponseModelTest.cs`, `IsDocumentedAsAStringInSwagger` in `Shared.Host.Test/ParsedTypeTest.cs`, and `SerializesAndDeserializesAsPrefixedString` in `Shared.Host.Test/TypedIdTest.cs`.
 - **Time:** The host registers `TimeProvider.System` once in `Shared.Host/HostBuilder.cs`. Tests override it via `customServices` — see `Shared.Host.Test/TimeProviderTest.cs`.
 - **Analyzers:** `VSTHRD110` has one legitimate fire-and-forget pragma in `SharedHost.Dispose` (`Shared.Host/HostBuilder.cs`). Primary-constructor wrapping example: `SharedHost(WebApplication webApplication)`.
-- **Unreachable null guard reference:** See the `.SingleOrDefault()` pattern in [docs/CSHARP.md](./docs/CSHARP.md#single-and-first-considered-harmful).
+- **Nullability and LINQ:** See [null guards](./docs/CSHARP.md#what-the-build-enforces) and [LINQ cardinality](./docs/CSHARP.md#linq-cardinality).
 
 # Where the rest of the house style lives
 

@@ -1,42 +1,18 @@
-# Records and their footguns
+# Record equality and copying
 
-## Equality
-
-Records are comparable as long as all the fields within a record are equatable, meaning the type implement IEquatable, here's the list of built in types that does that https://learn.microsoft.com/en-us/dotnet/api/system.iequatable-1#derived:
+Generated record equality compares each field using `EqualityComparer<T>.Default`. Fields needn't implement `IEquatable<T>`. A `List<T>` compares by reference, even when two lists contain identical items. A `with` copy shares the original list:
 
 ```csharp
-record Test(string Name, int Age);
+var first = new ProfileDto(["Reading"]);
+var second = new ProfileDto(["Reading"]);
+var copy = first with { };
 
-var me = new Test("André", 30);
-var myClone = new Test("André", 30);
+Console.WriteLine(first == second); // False: different lists
+Console.WriteLine(first == copy); // True: same list
+first.Hobbies.Add("Climbing");
+Console.WriteLine(copy.Hobbies.Count); // 2
 
-me == myClone // true
+public sealed record ProfileDto(List<string> Hobbies);
 ```
 
-When if your record contains something that does not implement IEquality, like a list of strings, you can't use == to compare the instances anymore.
-
-```csharp
-record Test(string Name, int Age, List<string> Hobbies);
-
-var me = new Test("André", 30, ["Bouldering", "Reading"]);
-var myClone = new Test("André", 30, ["Boludering", "Reading"]);
-
-me == myClone // false
-```
-
-This is because a list is a reference type and we're creating a new list for each instance.
-
-Just to drive this home, here is an example where we create the list once, and reuse it for both instances. Now the records are equal again.
-
-```csharp
-record Test(string Name, int Age, List<string> Hobbies);
-
-var hobbies = new List<string>() { "Bouldering", "Reading" };
-
-var me = new Test("André", 30, hobbies);
-var myClone = new Test("André", 30, hobbies);
-
-me == myClone // true
-```
-
-If you want to learn more I suggest reading this about value and reference equality: https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/statements-expressions-operators/equality-comparisons
+To prevent shared mutation, use immutable data or defensive copies. If equality must depend on contents, choose a collection with value equality or implement matching equality and hashing. Immutability alone doesn't give a collection value equality.

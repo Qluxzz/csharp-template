@@ -30,13 +30,7 @@ The included pipeline verifies all files are formatted using csharpier, builds t
 
 # Analyzers
 
-## Microsoft.VisualStudio.Threading.Analyzers:
-
-This analyzer makes sure you're handling Tasks in C# correctly, i.e awaiting them correctly, since synchronously waiting on Task, ValueTask, or awaiters is dangerous and may cause dead locks.
-
-## Nullable.Extended.Analyzer
-
-This analyzer forbids the null forgiving operator, using it indicates a modelling issue, if you want to say that you know this not to be null at this point, why don't you model your types correctly so they cannot be null at this point? Usually however using the following `?? throw new Exception("include as much info you need to debug the issue if it unexpectedly was null here")` is a much better solution to using the null forgiving operator which will just result in a NullReferenceException without any info to how the object looked at the time of the exception
+[Directory.Build.props](./Directory.Build.props) enables the threading, nullability and banned-API analyzers across all projects. See [what the build enforces](./docs/CSHARP.md#what-the-build-enforces) for the C# rules and examples.
 
 # Entity Framework
 
@@ -163,12 +157,14 @@ public class StronglyTypedIdValueConverterSelector(ValueConverterSelectorDepende
 }
 ```
 
-Then register it once when configuring the `DbContext`, so it applies to the whole model:
+After registering the [application-wide no-tracking default](./docs/PERSISTENCE.md#no-tracking-by-default), configure the selector for the model:
 
 ```csharp
-options
-    .ReplaceService<IValueConverterSelector, StronglyTypedIdValueConverterSelector>()
-    .UseNpgsql(/* ... */);
+services.AddDbContextFactory<AppDbContext>(options =>
+    options
+        .ReplaceService<IValueConverterSelector, StronglyTypedIdValueConverterSelector>()
+        .UseNpgsql(connectionString)
+);
 ```
 
 It reaches each id's backing `Guid` by reflecting over the private `Value` property and constructor the template generates, which is what lets one selector cover every id instead of a hand-written `ValueConverter` per type.
