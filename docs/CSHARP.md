@@ -29,6 +29,7 @@ With `TreatWarningsAsErrors` enabled and analyzer packages referenced in `Direct
   ```
 - **Watch out for mutable state inside records.** Mutable state behind a shared reference makes a `record`'s generated `Equals` lie (see [RECORDS.md](./RECORDS.md)).
 - **Swagger publishes XML comments on public API**, so a `<summary>` becomes user-facing docs. `CS1591` is suppressed, so a missing summary doesn't fail the build; write one where it tells an API consumer something the name doesn't.
+- **Take only the data a method uses** (see [CODING_STANDARDS.md](./CODING_STANDARDS.md)). C# has no inline structural types like TypeScript's `{ id, email }`, so pass the fields as separate parameters, keeping their parsed types (`UserId`, `Email`, not `string`). Use named arguments when two share a type. If the list grows, a small record made for that one method is fine (in `Shared.Domain`, follow the record rule above: no positional records); don't extract an interface just to narrow the input.
 - **Return expected failures as values, not exceptions:** `TypedResults`/`Results<...>` in controllers, and a result type — a closed hierarchy, or `union` once targeting `net11.0` — for a domain operation with several expected outcomes. Exceptions are for bugs and unrecoverable states.
 
 # ASP.NET Core
