@@ -22,6 +22,8 @@ Judge a design by tracing one real operation and one plausible change to its rul
 
 **Start with the clearest design that meets the requirement.** Add structure only when it prevents a plausible mistake, removes a repeated decision, or lets a reader safely ignore a detail — and only when the benefit outweighs what callers must construct, convert, or keep in sync.
 
+**Design a shared abstraction before its callers multiply.** When several pieces of work will use the same helper, builder, or data shape, sketch it once, write one real use of it, and check both against the questions above before building the rest. A helper grown from its first caller carries that caller's assumptions, and every later caller either copies it or adds an option to it.
+
 Background reading (not rules): [Carmack on inlined code](https://cbarrete.com/carmack.html) · [The wrong abstraction](https://sandimetz.com/blog/2016/1/20/the-wrong-abstraction) · [Hard to misuse](https://ozlabs.org/~rusty/index.cgi/tech/2008-03-30.html) · [Illegal states unrepresentable](https://fsharpforfunandprofit.com/posts/designing-with-types-making-illegal-states-unrepresentable/) · [Impossible states impossible](https://www.youtube.com/watch?v=IcgmSRJHu_8) · [Primitive obsession](https://refactoring.guru/smells/primitive-obsession) · [Parse, don't validate](https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/) · [Confident code](https://practicingruby.com/articles/confident-ruby).
 
 ## Straight-through code
@@ -129,4 +131,6 @@ Behaviour tests pin down observable outcomes so internals can refactor freely. I
 - **Mock only what you don't own** — external systems, network/API clients, and the clock. Run in-process collaborators for real (or use fakes); asserting a call on a boundary mock is fine when that outbound call *is* the behaviour.
 - **Don't shape production code for tests** — no test-only visibility escapes, flags, or parameters.
 - **Name tests after the rule they protect**, not the method under test.
+- **Test helpers and test data follow these standards in full.** "Only test code" is no reason for a helper that needs remembering, a flag argument, or a fact stated twice.
+- **One builder per entity the boundary serves.** Build each entity's test data (and the mocks of its endpoints) in one shared place; take ids, URLs, and API paths from the built object, and scope an entity's mocks to it so a test can't pair one entity's data with another's id. Tests compose these builders instead of mocking the same endpoints locally.
 - **Verify both directions before finishing:** would the test pass under a different correct implementation, and fail if the behaviour broke? If unsure, briefly break the code to confirm failure, then revert and rerun.

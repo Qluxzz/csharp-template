@@ -12,6 +12,12 @@ When sources disagree, enforced configuration ([Directory.Build.props](./Directo
 
 Apply the guides to the code you write or change. Code you move, extract, or expose to new callers counts as code you write. That includes making an internal type part of a package, a client library, or another project's API. Apply the guides to that code in full, even if you didn't change a line of it.
 
+## Splitting work across agents
+
+- Before handing work to several agents, settle what they will share (helpers, test utilities, data builders, naming) in one place, with one real use each agent can copy. See "Design a shared abstraction before its callers multiply" in `docs/CODING_STANDARDS.md`.
+- Shared code has one owner while the agents work. An agent that needs a shared helper changed or added reports it instead of writing its own copy in its files. Giving agents disjoint files to avoid conflicts must not turn into one copy of the same concept per agent.
+- When an agent's report shows the same kind of mistake twice, turn it into a lint rule or architecture test before handing out more work (`docs/CODING_STANDARDS.md`, "Enforcing the rules").
+
 # Commands
 
 CSharpier is a local tool (`.config/dotnet-tools.json`), not a command on `PATH`. Run `dotnet tool restore` once per clone. To fix formatting in place, run `dotnet tool run csharpier format .`.
