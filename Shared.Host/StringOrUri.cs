@@ -1,6 +1,8 @@
+using RefinedStrings;
+
 namespace Shared.Host;
 
-internal static class StringOrUri
+internal sealed class StringOrUri : IStringRule
 {
     /// <summary>
     /// RFC 7519 §2: any string is allowed, but one containing a ':' must be a URI. So

@@ -80,7 +80,7 @@ public class ParsedTypeTest
     public void PublishedExampleIsAccepted()
     {
         // The example is shown in Swagger and in every format error, so it must match the pattern.
-        Assert.True(Auth0Id.TryParse(Auth0Id.Example, null, out _));
+        Assert.True(Auth0Id.TryParse("auth0|507f1f77bcf86cd799439011", null, out _));
     }
 
     [Fact]
@@ -122,10 +122,10 @@ public class ParsedTypeTest
             document?.Paths["/users/{id}"].Operations?[HttpMethod.Get].Parameters ?? []
         );
         Assert.Equal(JsonSchemaType.String, parameter.Schema?.Type);
-        Assert.Equal(Auth0Id.Pattern, parameter.Schema?.Pattern);
+        Assert.Equal(@"^auth0\|[0-9a-f]{24}$", parameter.Schema?.Pattern);
         // Swagger is published as OpenAPI 3.0, which only has the singular `example`.
 #pragma warning disable CS0618
-        Assert.Equal(Auth0Id.Example, parameter.Schema?.Example?.GetValue<string>());
+        Assert.Equal(_validId, parameter.Schema?.Example?.GetValue<string>());
 #pragma warning restore CS0618
 
         var responseSchema = Assert.Contains(

@@ -44,6 +44,22 @@
         "resolved": "1.19.0",
         "contentHash": "SZf443/kZxsgQh+n3gr0WmwHY2Tq6FTM9Ai4GVddXHELkabx5LjdwrbGReI9XsEkm9GwH91dM7nUz8qb57BZ/g=="
       },
+      "RefinedString": {
+        "type": "Direct",
+        "requested": "[0.1.1, )",
+        "resolved": "0.1.1",
+        "contentHash": "FPSRqJjGOpHBonNckFesluvC2sIZA1PxSxLdOiX8neeYs6LnyZ+7kqHT6XRWnHu/tALa2JIZlBOilrLAAIUKYQ=="
+      },
+      "RefinedString.Swashbuckle": {
+        "type": "Direct",
+        "requested": "[0.1.1, )",
+        "resolved": "0.1.1",
+        "contentHash": "n0nRZKY1nJN1hiKXe8dEH2xP1G/2+Qxud9H+Av+as/ow9RTLD3Zhc8aY9CGErXazdcBJoXxPNUBzw0Fl+Tp8oA==",
+        "dependencies": {
+          "RefinedString": "0.1.1",
+          "Swashbuckle.AspNetCore.SwaggerGen": "10.3.1"
+        }
+      },
       "SignalRSwaggerGen": {
         "type": "Direct",
         "requested": "[4.10.0, )",
@@ -175,6 +191,7 @@
       "shared.domain": {
         "type": "Project",
         "dependencies": {
+          "RefinedString": "[0.1.1, )",
           "StronglyTypedId": "[1.0.0-beta08, )"
         }
       }

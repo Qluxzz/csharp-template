@@ -159,9 +159,9 @@ public class SharedHostBuilder
                     options.TokenValidationParameters = new TokenValidationParameters
                     {
                         ValidateIssuer = true,
-                        ValidIssuer = bearerTokenSettings.ValidIssuer.ToString(),
+                        ValidIssuer = bearerTokenSettings.ValidIssuer.Value,
                         ValidateAudience = true,
-                        ValidAudience = bearerTokenSettings.ValidAudience.ToString(),
+                        ValidAudience = bearerTokenSettings.ValidAudience.Value,
                         ValidateLifetime = true,
                         ValidateIssuerSigningKey = true,
                         IssuerSigningKey = bearerTokenSettings.SigningKey,

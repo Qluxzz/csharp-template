@@ -55,11 +55,11 @@ The signature constrains the **action's return values**. Unused cases still comp
 
 ## Parse, don't validate: custom parsed types
 
-Apply the [boundary rules](./CODING_STANDARDS.md#parsing-at-the-boundary) as in [`Auth0Id`](../Shared.Domain/Auth0Id.cs):
+Apply the [boundary rules](./CODING_STANDARDS.md#parsing-at-the-boundary). For a string-backed domain type, declare it with the [RefinedString](https://www.nuget.org/packages/RefinedString) package, as in [`Auth0Id`](../Shared.Domain/Auth0Id.cs): `[RefinedString(Pattern = ..., Example = ...)] public sealed partial record T;`. The generator supplies the private constructor, `IParsable<T>`, and a `[JsonConverter]` that handles dictionary keys and throws `JsonException` (so the binder returns `400`) without echoing the input. Don't hand-write those members.
 
-1. **Route and query:** implement `IParsable<T>` with a private constructor. Return `false` from `TryParse` on invalid input. Normalize only spellings the domain considers equivalent.
-2. **JSON:** `System.Text.Json` doesn't call `IParsable<T>`. Declare a `[JsonConverter]` on every parsed domain type, even if currently route-only. Reuse `TryParse` for values and dictionary keys. Throw `JsonException` on bad input so the binder returns `400`. Describe the format without echoing the input. Host-only settings such as [`JwtAudience`](../Shared.Host/JwtAudience.cs) need no converter.
-3. **OpenAPI:** reuse the parser's pattern and example in [`MapType<T>`](../Shared.Host/Swagger/Extensions.cs). When API Explorer reports route/query values as strings, apply the same schema with an [`IParameterFilter`](../Shared.Host/Swagger/Auth0IdParameterFilter.cs). [Test the published schema and wire format](../Shared.Host.Test/ParsedTypeTest.cs).
+1. **Rules:** keep the pattern, lengths and example in the attribute, their one place. Use `Normalize` only for spellings the domain considers equivalent, and `Rule = typeof(...)` (an `IStringRule`) for checks a pattern can't express. Patterns are ECMAScript, and `$` doesn't match before a trailing newline.
+2. **JSON:** every parsed domain type needs a `[JsonConverter]`, even if currently route-only; refined strings get one generated. A hand-written parsed type that isn't a string must declare its own. Host-only settings use refined strings too; [`JwtAudience`](../Shared.Host/JwtAudience.cs) shows a `Rule` for a check a pattern can't express.
+3. **OpenAPI:** `AddRefinedStringsToSwaggerGen()` in [`AddSwagger`](../Shared.Host/Swagger/Extensions.cs) publishes every refined string as a string with its pattern and example, in bodies and route/query parameters, with no per-type registration. [Test the published schema and wire format](../Shared.Host.Test/ParsedTypeTest.cs), writing the expected pattern out rather than reading it from the type.
 
 ## JSON and enums
 

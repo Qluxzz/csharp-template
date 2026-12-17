@@ -4,6 +4,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
+    <PackageReference Include="RefinedString" />
+    <PackageReference Include="RefinedString.Swashbuckle" />
     <PackageReference Include="SignalRSwaggerGen" />
     <PackageReference Include="StronglyTypedId" />
     <PackageReference Include="Swashbuckle.AspNetCore" />

@@ -12,6 +12,8 @@
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
+    <PackageVersion Include="RefinedString" Version="0.1.1" />
+    <PackageVersion Include="RefinedString.Swashbuckle" Version="0.1.1" />
     <PackageVersion Include="SignalRSwaggerGen" Version="4.10.0" />
     <PackageVersion Include="StronglyTypedId" Version="1.0.0-beta08" />
     <PackageVersion Include="Swashbuckle.AspNetCore" Version="11.0.1" />
