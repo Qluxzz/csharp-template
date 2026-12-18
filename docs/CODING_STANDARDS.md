@@ -119,19 +119,6 @@ Inspect what the callers are deciding before moving the check:
 
 **Record unenforced truths.** When a rule relies on human process or external agreements, document it in the repo (a local comment, or a short doc under `docs/` for system-wide rules): what is true, why, what breaks if violated, and what checks it (or that nothing does — marking work to move up this list).
 
-# Bugfixes
-
-Follow red-green TDD: write a failing test reproducing the bug, confirm it fails on the **wrong observable outcome** (not a missing method, changed signature, or internal call), implement the fix, and confirm it passes.
-
 # Tests
 
-Behaviour tests pin down observable outcomes so internals can refactor freely. If a correct refactor breaks a behaviour test, move it up to a stable boundary instead of rewriting it against new internals. Change expected outcomes only when behaviour or boundary contracts change. [Architecture tests](#enforcing-the-rules) protect a named structural contract; change those when the contract itself changes.
-
-- **Test at the highest fast level** (rendered UI/component, in-process HTTP test server, hub, or message handler). Drop to unit tests only for standalone contracts (complex pure domain logic, shared serializers) via their public API. Never test private helpers or internal state.
-- **Assert outcomes** — return values, rendered or persisted state, responses, schemas, and boundary outputs. For partial failure, check what persisted after the failure and what a retry produces. Never assert which in-process collaborators were called, how often, or in what order.
-- **Mock only what you don't own** — external systems, network/API clients, and the clock. Run in-process collaborators for real (or use fakes); asserting a call on a boundary mock is fine when that outbound call *is* the behaviour.
-- **Don't shape production code for tests** — no test-only visibility escapes, flags, or parameters.
-- **Name tests after the rule they protect**, not the method under test.
-- **Test helpers and test data follow these standards in full.** "Only test code" is no reason for a helper that needs remembering, a flag argument, or a fact stated twice.
-- **One builder per entity the boundary serves.** Build each entity's test data (and the mocks of its endpoints) in one shared place; take ids, URLs, and API paths from the built object, and scope an entity's mocks to it so a test can't pair one entity's data with another's id. Tests compose these builders instead of mocking the same endpoints locally.
-- **Verify both directions before finishing:** would the test pass under a different correct implementation, and fail if the behaviour broke? If unsure, briefly break the code to confirm failure, then revert and rerun.
+Testing standards, including bugfix TDD, are in [TESTING_STANDARDS.md](./TESTING_STANDARDS.md). Test code follows this document in full.

@@ -4,7 +4,8 @@
 
 Follow these guides alongside the repo-specific notes below:
 
-- [docs/CODING_STANDARDS.md](./docs/CODING_STANDARDS.md) — language-agnostic design principles, comments, rule enforcement, bugfix TDD, and testing standards.
+- [docs/CODING_STANDARDS.md](./docs/CODING_STANDARDS.md) — language-agnostic design principles, comments, and rule enforcement.
+- [docs/TESTING_STANDARDS.md](./docs/TESTING_STANDARDS.md) — testing standards, choosing test cases, test code, and bugfix TDD.
 - [docs/CSHARP.md](./docs/CSHARP.md) — C# and .NET conventions, footguns, analyzer enforcement, and testing practices.
 - [docs/PERSISTENCE.md](./docs/PERSISTENCE.md) — database-engine-agnostic schema invariants, privileges, concurrency ownership, migrations, and persistence testing (read whenever modelling persisted data, schemas, migrations, or repositories).
 

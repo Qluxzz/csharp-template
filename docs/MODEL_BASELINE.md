@@ -5,7 +5,7 @@
 This template is designed around two layers of guardrails:
 
 1. **Mechanically enforced rules** (`TreatWarningsAsErrors`, `BannedSymbols.txt`, `Nullable.Extended.Analyzer`, `VSTHRD110`, CSharpier, and `Shared.Host.Test/Architecture/`).
-2. **Design & persistence judgment** (`docs/CODING_STANDARDS.md`, `docs/PERSISTENCE.md`, `docs/CSHARP.md`) — invariants that compilers cannot check automatically (composite foreign keys, partial unique indexes, PostgreSQL role privileges, transactional outbox, closed unions, legacy data migration without fake defaults, and real-database testing).
+2. **Design & persistence judgment** (`docs/CODING_STANDARDS.md`, `docs/TESTING_STANDARDS.md`, `docs/PERSISTENCE.md`, `docs/CSHARP.md`) — invariants that compilers cannot check automatically (composite foreign keys, partial unique indexes, PostgreSQL role privileges, transactional outbox, closed unions, legacy data migration without fake defaults, and real-database testing).
 
 Because of those two layers, the practical lower bound depends on the kind of work:
 

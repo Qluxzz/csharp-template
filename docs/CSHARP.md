@@ -91,4 +91,8 @@ MVC, typed results and SignalR have separate serializer options. Apply the same 
 # Enforcement and testing
 
 - Follow the [enforcement ladder](./CODING_STANDARDS.md#enforcing-the-rules). First consider project boundaries and `internal` to restrict access. For structural contracts the compiler and analyzers can't check, such as the ID members the EF converter locates by reflection, follow the [architecture test recipe](../Shared.Host.Test/Architecture/README.md).
-- Apply the [testing rules](./CODING_STANDARDS.md#tests) through `TestServer` for controllers and the test host for SignalR. [Replace `TimeProvider` through DI](../Shared.Host.Test/TimeProviderTest.cs). Use the [production database engine](./PERSISTENCE.md#testing-persistence), never EF Core's in-memory provider. Don't add `InternalsVisibleTo` for tests.
+- Apply the [testing rules](./TESTING_STANDARDS.md) through `TestServer` for controllers and the test host for SignalR. [Replace `TimeProvider` through DI](../Shared.Host.Test/TimeProviderTest.cs). Use the [production database engine](./PERSISTENCE.md#testing-persistence), never EF Core's in-memory provider. Don't add `InternalsVisibleTo` for tests.
+- When a test awaits code that waits on a `FakeTimeProvider`, advance the clock while awaiting, or the task never completes. Start the fake clock at the real current time.
+- Pass `TestContext.Current.CancellationToken` to every call in a test that takes a token (xUnit1051).
+- `WebApplicationFactory.Dispose` can return before the app has stopped watching files; dispose hosts and factories deterministically so leaked watchers don't fail later tests.
+- After running tests through a filter, check that the summary reports the expected test count: a filter that matches nothing passes.

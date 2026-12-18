@@ -171,3 +171,5 @@ Stored rows do not change when you add a parser or constraint. Before introducin
 # Testing persistence
 
 Use the **same real database engine as production** in tests rather than mocking repositories, ORMs, or query builders, and **never use in-memory database providers** (such as EF Core's `UseInMemoryDatabase`) — e.g. Testcontainers for client-server databases, or an isolated real database instance when production itself uses an embedded engine like SQLite. In-memory fakes run queries in the host language and miss SQL translation failures, constraint behaviour, transaction semantics, and collation/null differences.
+
+Keep **frozen fixtures of earlier stored formats** (rows, documents, serialized payloads as an older version wrote them). Tests read them through today's code, migrating them to the latest version first where needed, and fail if a stored value is lost or can't be read. Never update a frozen fixture to make a test pass.
