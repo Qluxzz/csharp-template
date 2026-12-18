@@ -11,5 +11,9 @@ T:System.Collections.Immutable.ImmutableList`1; Use ImmutableArray<T> (build wit
 T:System.Collections.Immutable.ImmutableList; Use ImmutableArray.Create or ImmutableArray.CreateBuilder instead.
 M:System.Collections.Immutable.ImmutableList.ToImmutableList``1(System.Collections.Generic.IEnumerable{``0}); Use ToImmutableArray() instead.
 
+# Ban ConcurrentDictionary snapshot properties: they take every lock and copy the dictionary. See docs/CSHARP.md, "Hidden costs".
+P:System.Collections.Concurrent.ConcurrentDictionary`2.Values; Iterate the dictionary itself, or suppress with a comment where a consistent snapshot is required.
+P:System.Collections.Concurrent.ConcurrentDictionary`2.Keys; Iterate the dictionary itself, or suppress with a comment where a consistent snapshot is required.
+
 # Ban EF Core's in-memory database provider — use a real database (e.g. Testcontainers) in tests
 T:Microsoft.EntityFrameworkCore.InMemoryDbContextOptionsExtensions; Never use EF Core's in-memory database provider; use a real database (e.g. Testcontainers) in tests.

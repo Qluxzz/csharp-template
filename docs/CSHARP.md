@@ -52,6 +52,14 @@ if (order.Lines is not [var line])
 
 For a query, materialize `Take(2)` once to distinguish zero, one and multiple rows without a separate count query.
 
+## Hidden costs
+
+Apply [cost visible in the contract](./CODING_STANDARDS.md#hard-to-misuse-abstractions). These read as cheap but aren't:
+
+- **Scans in loops.** `FirstOrDefault(x => …)`, `Any`, `Where` and `List<T>.Contains` read like lookups but scan the whole collection, so inside a loop they cost O(n·m). If the collection is owned by a type, key that type by the identity callers look up. Otherwise build the lookup once before the loop: `ToDictionary` for unique keys (it throws on duplicates, which is the right behaviour when keys must be unique), `ToLookup` or `GroupBy` when keys repeat, `ToHashSet` for membership, and `FrozenDictionary`/`FrozenSet` for long-lived read-only tables.
+- **`ConcurrentDictionary` snapshots.** `Values` and `Keys` take every lock and copy the whole dictionary, so they are banned in [BannedSymbols.txt](../BannedSymbols.txt). Iterate the dictionary itself (lock-free, not a snapshot), or suppress `RS0030` with a comment where you need a consistent snapshot. `Count` also takes every lock; use `IsEmpty` to check for emptiness.
+- **Queries in loops (N+1).** One EF query per item becomes one database round trip per item. Fetch the set in one query, e.g. `Where(x => ids.Contains(x.Id))`, then build the lookup in memory.
+
 # ASP.NET Core
 
 ## Controllers and typed results
