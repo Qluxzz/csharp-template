@@ -18,7 +18,8 @@ Behaviour tests pin down observable outcomes so internals can refactor freely. I
 - **Component tests** render the component with its real children and data layer, mocking only at the network boundary. Stub a child only when it's unrelated to the behaviour and impractical to run in the test environment, and keep the stub's props and events.
 - **Isolated unit tests** only for pure components whose output depends on their input alone; use parameterised cases.
 - **End-to-end tests** for pages and flows. Don't rebuild a whole flow in the component test runner.
-- **Find elements as a user would:** follow the [Testing Library query priority](https://testing-library.com/docs/queries/about/#priority), highest first: `getByRole` with an accessible name, `getByLabel`, `getByPlaceholder`, `getByText`, `getByDisplayValue`, then `getByAltText` and `getByTitle`, and `getByTestId` only as a last resort. Assert with semantic matchers (checked, disabled, visible). Use CSS classes or id selectors only when the class is itself the contract or the app gives no accessible handle (then say so in a comment). In end-to-end tests, use the literal text a user sees in one fixed test locale; don't load translation files into the tests.
+- **Find elements as a user would:** follow the [Testing Library query priority](https://testing-library.com/docs/queries/about/#priority), highest first: `getByRole` with an accessible name, `getByLabel`, `getByPlaceholder`, `getByText`, `getByDisplayValue`, then `getByAltText` and `getByTitle`. Assert with semantic matchers (checked, disabled, visible). Test ids, CSS classes, ids, and DOM structure are invisible to users; use a class only when it is itself the contract, and say so in a comment. In end-to-end tests, use the literal text a user sees in one fixed test locale; don't load translation files into the tests.
+- **Fix the markup when a test can't find an element as a user would.** If an element has no accessible handle, give it a real label, role, or accessible name in the production HTML; don't add a test id. The same markup serves screen-reader users and keeps the test honest.
 
 # Choosing the cases
 
@@ -39,6 +40,7 @@ Coverage and mutation scores can miss scenarios that run the same code with diff
 - **Mocks answer like the system they replace.** If the server filters, return the filtered response for that request. If the client must filter, include an item it must exclude; filtering it out in the mock would hide a broken client. Model failures with the error types and responses the real system produces.
 - **Match test data to the boundary.** Give a parser raw input, including malformed input when testing rejection. Give its consumers parsed values: if the parser turns a wire value into null, use null in a downstream fixture.
 - **Each test owns the data it creates.** Give created records unique values, and assert only on them, not on totals or on other rows being absent. Never switch a shared base state inside a test; create the state the test needs.
+- **Seed data through the system's own endpoints.** Setup helpers create data the way a client would, so they go through the same validation and keep those endpoints covered by every test that uses them. Insert directly into the database only for data no endpoint can create, such as data that normally arrives from an external system. Never add a direct insert as a shortcut past validation.
 - **Investigation scripts use the test setup.** Interactive debugging and exploratory scripts start from the same fixtures and helpers as the tests, so a script that shows a problem becomes a test without copying setup.
 
 # Waiting and flakiness
@@ -49,7 +51,7 @@ Coverage and mutation scores can miss scenarios that run the same code with diff
 - **Don't raise timeouts to hide slowness from contention.** Limit parallelism to what shared resources can serve, and run serially while debugging.
 - **Share the database between tests and runs; don't tear it down.** Tests keep working with data left by other tests and earlier runs ([The argument against clearing the database between tests](https://calpaterson.com/against-database-teardown.html)). This is more realistic, faster, and lets tests run in parallel against one database. Write each test to use only the data it creates: unique names or ids, and checks against that data rather than row counts or an empty table. Let test data grow, including odd and failure cases, so tests run against a realistic shape. If a test truly needs a clean or empty state, give it its own clean database. To debug a failure, running it against a clean database is fine. Never assume the shared database started empty.
 - **Release resources deterministically** (hosts, file watchers, connections). Leaks exhaust limits on the CI runner and fail later, unrelated tests.
-- **Expose flakiness in CI:** repeat changed tests in parallel copies. Exclude snapshot and screenshot tests, since every copy writes the same file.
+- **Expose flaky end-to-end tests in CI:** run changed end-to-end tests several times (e.g. Playwright's `--repeat-each`). Exclude screenshot tests, since every copy writes the same file.
 - **Keep the evidence:** store traces and screenshots of failed end-to-end tests as CI artifacts so failures can be replayed.
 
 # Fidelity

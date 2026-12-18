@@ -2,28 +2,32 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Security.Claims;
 using System.Text;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Shared.Host.Test;
 
 public class SignalRTest
 {
-    private static readonly string[] _noArgs = [];
+    private static readonly string[] _osAssignedPort = ["--urls=http://127.0.0.1:0"];
 
     [Fact]
     public async Task SignalRHubShouldWorkAsExpected()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var host = new SharedHostBuilder().WithSignalR().Build(_noArgs);
+        var host = new SharedHostBuilder().WithSignalR().Build(_osAssignedPort);
 
         host.MapHub<TestHub>(ITestHub.Pattern);
 
         await host.StartAsync(cancellationToken);
 
-        var url = $"http://localhost:5000{ITestHub.Pattern}";
+        var url = HubUrl(host);
 
         var connection = new HubConnectionBuilder().WithUrl(url).WithAutomaticReconnect().Build();
 
@@ -45,13 +49,13 @@ public class SignalRTest
         var host = new SharedHostBuilder()
             .WithSignalR()
             .WithBearerToken(new(JwtAudience.Parse("test-api"), JwtIssuer.Parse("test"), key))
-            .Build(_noArgs);
+            .Build(_osAssignedPort);
 
         host.MapHub<TestHub>(ITestHub.Pattern);
 
         await host.StartAsync(cancellationToken);
 
-        var url = $"http://localhost:5000{ITestHub.Pattern}";
+        var url = HubUrl(host);
 
         var connection = new HubConnectionBuilder()
             .WithUrl(url, options =>
@@ -81,13 +85,13 @@ public class SignalRTest
         var host = new SharedHostBuilder()
             .WithSignalR()
             .WithBearerToken(new(JwtAudience.Parse("test-api"), JwtIssuer.Parse("test"), key))
-            .Build(_noArgs);
+            .Build(_osAssignedPort);
 
         host.MapHub<TestHub>(ITestHub.Pattern);
 
         await host.StartAsync(cancellationToken);
 
-        var url = $"http://localhost:5000{ITestHub.Pattern}";
+        var url = HubUrl(host);
 
         var exception = await Assert.ThrowsAsync<HttpRequestException>(async () =>
         {
@@ -110,6 +114,15 @@ public class SignalRTest
     }
 
     private class TestHub : Hub<ITestHub> { }
+
+    private static string HubUrl(SharedHost host)
+    {
+        var address = host
+            .Services.GetRequiredService<IServer>()
+            .Features.GetRequiredFeature<IServerAddressesFeature>()
+            .Addresses.Single();
+        return $"{address}{ITestHub.Pattern}";
+    }
 
     private static (SymmetricSecurityKey SigningKey, string Token) Test()
     {
