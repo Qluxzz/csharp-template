@@ -39,7 +39,7 @@ To see when the invoice is saved, the reader needn't know how prices are rounded
 
 **Prefer type guarantees; use guard clauses for what remains.** If the type already guarantees an invariant, trust it rather than checking it again. When a precondition depends on runtime state, use a guard clause as soon as the relevant facts are known, before changing state that depends on it. If a valid edge case has its own answer, return it early rather than running the general steps and correcting the result afterwards.
 
-**Branch once where the choice belongs.** If a workflow already distinguishes pickup from delivery, call `preparePickup(location)` or `prepareDelivery(address)` there. Neither function needs the whole order to rediscover its case. Don't push the switch into every caller; keep it with the workflow that owns the choice.
+**Branch once where the workflows diverge.** If pickup and delivery need different steps, switch on the fulfilment type where those steps begin. Pass the pickup location to `preparePickup` and the delivery address to `prepareDelivery`. Each function takes only the data its case needs; neither takes a general order and switches on it again. Keep steps that are identical for both cases outside the branch.
 
 ## Locality of change
 
