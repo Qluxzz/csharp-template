@@ -26,6 +26,13 @@ Host/API DTOs without constructor invariants may use positional records or `init
 - For [distinct cases](./CODING_STANDARDS.md#hard-to-misuse-abstractions), .NET 11 supports `union OrderResult(Placed, OutOfStock);`. Account for `default(OrderResult)`: its `Value` is `null`.
 - To close a reference hierarchy, use an abstract **class** with only private constructors and sealed nested classes. An abstract **record** still gives external subclasses a protected copy constructor.
 
+## Immutable collections
+
+- Use `ImmutableArray<T>` for immutable data. It wraps a plain array, so reads and iteration are as fast as an array. Every `Add` or `SetItem` copies the whole array, so build it with `ImmutableArray.CreateBuilder<T>()` or `ToImmutableArray()`, not by adding items one at a time.
+- `default(ImmutableArray<T>)` has no array inside it: `Length`, indexing and `foreach` throw. Check `IsDefault` where a default value can arrive, for example from deserialization or an uninitialized field.
+- `ImmutableList<T>` is an AVL tree. It is slower to index and iterate and uses far more memory, so it is banned in [BannedSymbols.txt](../BannedSymbols.txt). Only use it for a large collection that changes one item at a time while old versions stay alive, such as history or snapshots. Suppress `RS0030` with a comment explaining why.
+- Neither type has value equality. See [record equality and copying](./RECORDS.md).
+
 ## Type-safe IDs
 
 Follow [`ExampleId`](../Shared.Domain/ExampleId.cs): `[StronglyTypedId]` on a partial struct. The [ID template](../Shared.Domain/guid-json.typedid) supplies the private `Guid Value` property and `Guid` constructor required by [EF mapping](../README.md#storing-type-safe-ids). For two parameters of the same ID type, use named arguments.
