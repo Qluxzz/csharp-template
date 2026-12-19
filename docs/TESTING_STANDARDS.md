@@ -26,6 +26,10 @@ Coverage and mutation scores can miss scenarios that run the same code with diff
 - **Match test data to the boundary.** Give a parser raw input, including malformed input when testing rejection. Give its consumers parsed values: if the parser turns a wire value into null, use null in a downstream fixture.
 - **Mock at the outermost seam you own,** never at an internal store or service.
 - **Mocks answer like the system they replace.** If the external system filters, return the filtered response for that request. If your code must filter, include an item it must exclude; filtering it out in the mock would hide the bug. Model failures with the error types and responses the real system produces, and when a mocked request and its response must agree on an entity's identity, construct them together so they can't disagree.
+- **A fixed mocked response is data;** use a function only when the response depends on the request. A response the test releases later uses the same call and shape, waits for the request itself, and fails the test if it is never released.
+- **Name helpers after what the test is about,** the state or action, not the mock's mechanics: `keepLoading()` rather than `mockLater()`, `authenticatedAs` for the caller's account rather than a `user` that could mean several things.
+- **Find duplicated helpers with a check, not by reading.** An architecture test fails when a helper name is defined in more than one test file, twice in one file, or again next to a shared helper of that name. Where two helpers genuinely do different things, name each after what it does.
+- **Type-check test code like production code.** If errors outside the tests must be filtered out for now, the filter says why and when it goes, and fails when it checks no files.
 
 ## Test data in a database
 
@@ -37,11 +41,14 @@ Coverage and mutation scores can miss scenarios that run the same code with diff
 
 - **Never wait a fixed time.** Wait for the condition the next step needs.
 - **Wait for the real readiness signal, not a proxy that usually coincides with it:** the protocol handshake rather than the socket opening, the message arriving rather than the send returning. Register the waiter before triggering the action it waits for.
+- **Don't assert an order the system doesn't guarantee.** For requests sent concurrently or events from independent sources, check the set, plus only the orderings the system promises (e.g. a restart sent after all changes).
+- **Step a fake clock explicitly when the next step needs time to have passed.** A fake clock that also follows real time makes the test depend on machine speed.
 - **Don't raise timeouts to hide slowness from contention.** Limit parallelism to what shared resources can serve, and run serially while debugging.
-- **Release resources deterministically** (hosts, connections, file watchers). Leaks exhaust limits on the CI runner and fail later, unrelated tests.
+- **Release resources deterministically** (hosts, connections, file watchers), including what a real process exit or page unload would release: global listeners, registries, static caches. Leaks exhaust limits on the CI runner and fail later, unrelated tests; check that memory stays flat across a long test class or file.
 
 # Fidelity
 
+- **Run the suite locally the way CI runs it** (parallelism, memory and CPU limits) before trusting a green local run; a faster machine with more memory hides races and leaks.
 - **When a fact must exist in two places, a test compares the copies.** Generated artifacts are regenerated in CI and fail the build on any difference.
 - **Completeness checks fail on a missing entry** (every parsed type declares a JSON converter, every controller action returns typed results), so a new item can't be added without being covered.
 
