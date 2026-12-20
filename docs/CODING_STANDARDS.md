@@ -26,7 +26,7 @@ Background reading (not rules): [Writing good programming abstractions](https://
 
 ## Straight-through code
 
-**A helper's name must earn the jump.** Prefer inline steps when the reader would have to open the helper to follow the workflow. Keep a helper, even with one caller, when it names a decision, isolates an invariant, or prevents deep nesting.
+**A helper's name must earn the jump.** A name hides what's behind it; that's only right when the code around the call doesn't depend on what's hidden. If the caller asserts, branches on, or passes on a value the helper chose, or relies on an effect the helper causes, that value or effect belongs at the call site: as an argument, or in the helper's name when the name can state it fully (`monday08_17Schedule()`, not `mondaySchedule()`). Inline the helper only when neither keeps the call site short. Prefer inline steps when the reader would have to open the helper to follow the workflow. Keep a helper, even with one caller, when it names a decision, isolates an invariant, or prevents deep nesting, and the caller needs none of its details.
 
 **An abstraction must improve each call site on its own.** Test it by imagining all but one caller deleted: if you'd inline it back, don't introduce it. Repeated code is a prompt to look for an abstraction, and enough repeats can pay for the effort of writing it, but repetition alone doesn't justify one. Extract when it makes code easier to get right (state that always travels together, cleanup a `using` scope can guarantee, branch bodies that hide the control flow). Leave the code repeated when the helper would need many parameters, would make its first call site longer, or would grow more complex to serve callers with different needs.
 
@@ -38,6 +38,8 @@ saveInvoice(invoice)
 ```
 
 To see when the invoice is saved, the reader needn't know how prices are rounded. Keep the rounding rule behind `calculatePrice`. If the reader has to open `calculatePrice` to discover that it also writes to the database, move that write into the workflow and name it explicitly.
+
+The same holds for data. `signedInAs: anna()` followed by `expect(name).toBe("Anna")` makes the reader open `anna()` to see why. Write `userFactory.build({ firstName: "Anna" })` in the test, naming only the fields it depends on.
 
 **Prefer type guarantees; use guard clauses for what remains.** If the type already guarantees an invariant, trust it rather than checking it again. When a precondition depends on runtime state, use a guard clause as soon as the relevant facts are known, before changing state that depends on it. If a valid edge case has its own answer, return it early rather than running the general steps and correcting the result afterwards.
 

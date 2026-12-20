@@ -19,6 +19,10 @@ Apply the guides to the code you write or change. Code you move, extract, or exp
 - Shared code has one owner while the agents work. An agent that needs a shared helper changed or added reports it instead of writing its own copy in its files. Giving agents disjoint files to avoid conflicts must not turn into one copy of the same concept per agent.
 - When an agent's report shows the same kind of mistake twice, turn it into a lint rule or architecture test before handing out more work (`docs/CODING_STANDARDS.md`, "Enforcing the rules").
 
+## Commits
+
+- PRs are always squashed on merge, but reviewers read a PR commit by commit. Make one commit per change a reviewer wants to see as a whole (e.g. turning on a compiler setting together with the fixes and docs it requires), and add a later change as a new commit on top instead of folding it into an earlier one. Don't spend effort beyond that: no rewording or reordering, and intermediate commits don't have to build. Only the branch head needs to build and pass.
+
 # Commands
 
 CSharpier is a local tool (`.config/dotnet-tools.json`), not a command on `PATH`. Run `dotnet tool restore` once per clone. To fix formatting in place, run `dotnet tool run csharpier format .`.
